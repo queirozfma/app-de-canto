@@ -21,7 +21,7 @@ Pedido de Felipe em 27/12/2026: o app é um só, com um botão para cada área. 
 - Antes de uma mudança grande, guardar uma cópia dos seus arquivos no scratchpad.
 - Toda tela carrega `tema.js` no `<head>` e usa o mesmo cabeçalho `.topo` de `estudio.html`. As cores vêm das variáveis de `estilo.css`, para os três temas funcionarem.
 - A página não lê arquivos nem usa a internet (`connect-src 'none'`). Dados entram como `.js` com base64, ou por pasta que a pessoa escolhe.
-- `testes.html` tem que continuar passando inteiro.
+- `ferramentas/testar.ps1` roda os testes de todas as áreas e tem que continuar passando inteiro. Para rodar só alguns: `-Paginas aulas-testes.html,testes.html`.
 
 ## Como escrever o código
 
@@ -37,4 +37,4 @@ Felipe pediu para seguir a linha do Fábio Akita. A base é o texto ["Clean Code
 - **Erro:** a mensagem diz o que veio e o que era esperado.
 - **Passos pequenos:** uma mudança, teste, próxima. Arrumar o código faz parte de cada mudança, sem reescrever o que funciona só por estilo.
 
-Fora da regra hoje: `app-de-canto.html` tem 894 linhas (Karaokê deve passar o script para arquivos próprios) e `estudio.js` tem 512.
+Fora da regra hoje: `estudio.js`, com 512 linhas.

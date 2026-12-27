@@ -1,13 +1,24 @@
-﻿# Roda os testes das contas (testes.html) num Edge escondido e sem som. Termina com erro se algum falhar.
-# Uso: powershell -NoProfile -ExecutionPolicy Bypass -File ferramentas\testar.ps1
+﻿# Roda os testes de todas as áreas (*testes.html) num Edge escondido e sem som, uma página por vez. Termina com erro se algum falhar.
+# Uso: powershell -NoProfile -ExecutionPolicy Bypass -File ferramentas\testar.ps1 [-Paginas testes.html,aulas-testes.html]
+param([string[]]$Paginas)
 $ErrorActionPreference = 'Stop'
-$limite = 100 # segundos; com o PC livre leva menos de 30
-$pagina = 'file:///' + ((Split-Path $PSScriptRoot) -replace '\\', '/') + '/testes.html'
+$limite = 100 # segundos por página; com o PC livre leva menos de 30
+$app = Split-Path $PSScriptRoot
+if (-not $Paginas) { $Paginas = (Get-ChildItem $app -Filter '*testes.html').Name }
+$Paginas = $Paginas -split ',' # com -File, a lista chega como um texto só
+$raiz = 'file:///' + ($app -replace '\\', '/')
 $perfil = Join-Path $env:TEMP "canto-testes-$PID"
 $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
 
 # Porta 0: o Edge escolhe uma livre e anota em DevToolsActivePort, para dois testes ao mesmo tempo não se atrapalharem.
-$aberto = Start-Process $edge -PassThru -WindowStyle Hidden -ArgumentList '--headless=new', '--mute-audio', '--no-first-run', '--remote-debugging-port=0', "--user-data-dir=`"$perfil`"", $pagina
+$aberto = Start-Process $edge -PassThru -WindowStyle Hidden -ArgumentList '--headless=new', '--mute-audio', '--no-first-run', '--remote-debugging-port=0', "--user-data-dir=`"$perfil`"", "$raiz/COMO-ABRIR.txt" # uma aba em branco não pode abrir arquivo do PC
+
+# Endereço de comando da aba aberta em $filtro; vazio enquanto ela não abre.
+function Get-Endereco([string]$filtro) {
+  if (-not (Test-Path "$perfil\DevToolsActivePort")) { return '' }
+  $porta = Get-Content "$perfil\DevToolsActivePort" -TotalCount 1
+  return @(Invoke-RestMethod "http://127.0.0.1:$porta/json/list" | ForEach-Object { $_ } | Where-Object url -like $filtro)[0].webSocketDebuggerUrl
+}
 
 function Read-Pagina([string]$conta) {
   $pedido = @{ id = 1; method = 'Runtime.evaluate'; params = @{ expression = $conta; returnByValue = $true } } | ConvertTo-Json -Compress
@@ -22,19 +33,29 @@ function Read-Pagina([string]$conta) {
   } finally { $soquete.Dispose() }
 }
 
-try {
+# Abre uma página de testes na mesma aba, espera o total e devolve quantos testes falharam.
+function Test-Pagina([string]$nome) {
   $fim = (Get-Date).AddSeconds($limite)
   $total = ''
+  [void](Read-Pagina "location.href = '$raiz/$nome'")
   while (-not $total -and (Get-Date) -lt $fim) {
     Start-Sleep -Milliseconds 700
-    if (-not (Test-Path "$perfil\DevToolsActivePort")) { continue }
-    $porta = Get-Content "$perfil\DevToolsActivePort" -TotalCount 1
-    $script:endereco = @(Invoke-RestMethod "http://127.0.0.1:$porta/json/list" | ForEach-Object { $_ } | Where-Object url -like '*testes.html')[0].webSocketDebuggerUrl
-    if ($script:endereco) { $total = Read-Pagina 'document.getElementById("total").textContent' }
+    $script:endereco = Get-Endereco "*/$nome"
+    if ($script:endereco) { $total = Read-Pagina '(document.getElementById("total") || {}).textContent' }
   }
-  if (-not $total) { throw "testes.html não terminou em $limite s; o esperado é menos de 30 s. O PC pode estar ocupado." }
+  if (-not $total) { throw "$nome não terminou em $limite s; o esperado é menos de 30 s. O PC pode estar ocupado." }
+  Write-Host "${nome}: $total"
   $falhas = Read-Pagina '[...document.querySelectorAll(".falhou")].map((e) => e.textContent).join("\n")'
-  $total
-  $falhas
+  if ($falhas) { Write-Host $falhas }
+  return [bool]$falhas
+}
+
+try {
+  $comeco = (Get-Date).AddSeconds(20)
+  while (-not ($script:endereco = Get-Endereco '*/COMO-ABRIR.txt')) {
+    if ((Get-Date) -gt $comeco) { throw 'O Edge de teste não abriu em 20 s.' }
+    Start-Sleep -Milliseconds 300
+  }
+  $comFalha = @($Paginas | Where-Object { Test-Pagina $_ })
 } finally { Stop-Process -Id $aberto.Id -Force -ErrorAction SilentlyContinue }
-if ($falhas) { exit 1 }
+if ($comFalha) { exit 1 }
