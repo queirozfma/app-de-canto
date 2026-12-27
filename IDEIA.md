@@ -6,7 +6,7 @@
 
 O app passou a ter uma tela inicial com um botão por área. Quem cuida de cada uma está em [DIVISAO.md](DIVISAO.md).
 
-- **Visual:** três temas próprios (Neon, Grafite e Hacker), inspirados nos temas que a comunidade faz para o FL Studio, sem copiar arte nem logo.
+- **Visual:** o padrão é o tema Madeira, com jeito de aparelho de estúdio: tampo e laterais de nogueira, visor âmbar e botões vermelhos. Felipe pediu, porque o Neon estava rosa demais e com cara de Paint. Neon, Grafite e Hacker continuam na tela inicial. Nada de arte nem logo do FL Studio ou da Akai.
 - **Samples:** 23 kits de bateria, com até 8 sons por peça, feitos de cópias reduzidas da pasta de samples de Felipe (`ferramentas/fazer_kits.py`). O kit do DJ Coala volume 1 ficou de fora, porque não tem bumbo separado. Os 808 com altura firme também tocam melodia.
 - **Pasta conectada:** qualquer som da pasta entra na batida, sem cópia. O seletor de pasta de verdade ainda não foi clicado num teste: a leitura foi conferida com uma pasta simulada de 5.002 sons.
 - **VSTs:** não rodam dentro do app, porque são plugins do Windows que precisam de um programa como o FL Studio. O caminho é baixar o MIDI e abrir no FL.

@@ -4,13 +4,11 @@ Pedido de Felipe em 27/12/2026: o app é um só, com um botão para cada área. 
 
 | Conversa | Cuida de | Arquivos que ela pode mudar |
 |---|---|---|
-| **Projetos musicais** | O app inteiro: tela inicial, visual, contas comuns, programa do Windows, Estúdio | `inicio.html`, `inicio.js`, `estilo.css`, `tema.js`, `motor.js`, `som.js`, `testes.html`, `estudio.html`, `estudio.js`, `estudio-*`, `pasta.js`, `kits/`, `ferramentas/fazer_kits.py`, `ferramentas/programa.*`, `ferramentas/fazer-programa.ps1`, `ferramentas/testar.ps1`, `COMO-ABRIR.txt`, `IDEIA.md`, este arquivo |
+| **Projetos musicais** | O app inteiro: tela inicial, visual, contas comuns, programa do Windows, Estúdio | `inicio.html`, `inicio.js`, `inicio-*`, `estilo.css`, `tema.js`, `motor.js`, `som.js`, `testes.html`, `estudio.html`, `estudio.js`, `estudio-*`, `pasta.js`, `kits/`, `ferramentas/fazer_kits.py`, `ferramentas/programa.*`, `ferramentas/fazer-programa.ps1`, `ferramentas/testar.ps1`, `COMO-ABRIR.txt`, `IDEIA.md`, este arquivo |
 | **Aulas** | O que o Breno pediu: melodia, ritmo e harmonia | `aulas.html`, `aulas.js`, `aulas.css`, `aulas-*`, `estudos/`, `ferramentas/fazer_estudo.py` |
 | **Karaokê** | Cantar com pontuação, notas das músicas, corretor | `app-de-canto.html`, `karaoke-*`, `editor.js`, `musicas/`, `ferramentas/fazer_notas.py`, `ferramentas/empacotar.py`, `ferramentas/preparar.ps1` |
 | **Autotune** | Presets de voz: afinação forte, dobras, eco e espaço | `autotune.html`, `autotune.js`, `autotune.css`, `autotune-*` |
 | **Sampler Maker** | Pads no estilo MPC e SP-404: cortar, tocar e montar batida | `sampler.html`, `sampler.js`, `sampler.css`, `sampler-*` |
-
-**Pausadas em 27/12/2026, a pedido de Felipe, para poupar memória: Autotune e Sampler Maker.** Só retomar quando Felipe pedir.
 
 ## Regras
 
@@ -19,7 +17,7 @@ Pedido de Felipe em 27/12/2026: o app é um só, com um botão para cada área. 
 - O PC tem 8 GB de memória: um navegador de teste por vez em cada conversa, e nada pesado (separação de voz) junto com testes.
 - Precisou de algo num arquivo de outra: pedir com `SendMessage`, dizendo o que falta e por quê. Função nova só da sua área fica no seu próprio arquivo.
 - Antes de uma mudança grande, guardar uma cópia dos seus arquivos no scratchpad.
-- Toda tela carrega `tema.js` no `<head>` e usa o mesmo cabeçalho `.topo` de `estudio.html`. As cores vêm das variáveis de `estilo.css`, para os três temas funcionarem.
+- Toda tela carrega `tema.js` no `<head>` e usa o mesmo cabeçalho `.topo` de `estudio.html`. As cores vêm das variáveis de `estilo.css`, para todos os temas funcionarem. O padrão é o Madeira.
 - A página não lê arquivos nem usa a internet (`connect-src 'none'`). Dados entram como `.js` com base64, ou por pasta que a pessoa escolhe.
 - `ferramentas/testar.ps1` roda os testes de todas as áreas e tem que continuar passando inteiro. Para rodar só alguns: `-Paginas aulas-testes.html,testes.html`.
 

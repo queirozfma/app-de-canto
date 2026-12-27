@@ -6,5 +6,5 @@
 6. Para tocar em vez de cantar: escolha o instrumento em "Quem faz a melodia". "Achar o tom mais fácil" muda o tom da música para o instrumento, e "Afinador" mostra a nota e os cents.
 7. Para criar: entre em Estúdio. Cante e a voz vira instrumento. Faça a batida com a boca, ou escolha "batida com a boca", um kit e "Montar batida clicando". Baixe o MIDI antes de fechar, porque as camadas não ficam salvas.
 8. Seus samples: no Estúdio, clique em "Conectar pasta de samples" e escolha a pasta. Procure pelo nome, clique para ouvir, e o som entra na batida escolhida em "Pôr em". O app só lê a pasta.
-9. Cores: escolha o tema no canto direito do cabeçalho (Neon, Grafite ou Hacker).
+9. Cores: na tela inicial, escolha o tema no canto direito (Madeira, Neon, Grafite ou Hacker).
 10. Para estudar com o seu instrumento: entre em Aulas, escolha a música e o instrumento, ponha o fone e clique em "Medir" uma vez. Depois use "Ouvir" e "Tocar junto". As abas são Melodia, Ritmo e Harmonia. Notas e acordes são estimativas e podem ter erro.

@@ -10,7 +10,7 @@
 <script src="tema.js"></script>
 <style>
   .portas { flex: 1; display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
-  .porta { position: relative; display: flex; flex-direction: column; justify-content: flex-end; grid-column: span 2; min-height: 230px; padding: 18px; overflow: hidden; color: var(--texto); text-decoration: none; background: var(--visor); border: 1px solid var(--borda); border-radius: 4px; box-shadow: inset 0 1px #ffffff1f; }
+  .porta { position: relative; display: flex; flex-direction: column; justify-content: flex-end; grid-column: span 2; min-height: 230px; padding: 18px; overflow: hidden; color: var(--texto); text-decoration: none; background: linear-gradient(#ffffff0a, #00000026), var(--painel); border: 1px solid var(--borda); border-radius: 6px; box-shadow: inset 0 1px #ffffff1f, 0 2px 5px #0006; }
   .porta canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .porta h2, .porta p { position: relative; margin: 0; }
   .porta h2 { font-size: 1.7rem; }
@@ -27,6 +27,7 @@
   <div class="visor"><h1>App de Canto</h1></div>
 </header>
 <main class="portas" id="portas"></main>
+<script src="inicio-desenhos.js"></script>
 <script src="inicio.js"></script>
 </body>
 </html>

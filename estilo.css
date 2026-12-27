@@ -3,7 +3,7 @@
   --fundo: #0b0a18; --painel: #16142d; --linha: #322e5e; --texto: #f2f0ff; --apagado: #aaa6d6;
   --certa: #ff3ea5; --voz: #22e6ff; --perto: #ffd23f; --longe: #ff6a3c;
   --escura: #100e22; --risco: #24214a; --visor: #07060f; --borda: #050409;
-  --b1: #332e66; --b2: #211d47; --h1: #453e87; --h2: #2f2963; --p1: #ff6fbd; --p2: #f0228d; --pt: #2b0018;
+  --b1: #332e66; --b2: #211d47; --h1: #453e87; --h2: #2f2963; --p1: #ff6fbd; --p2: #f0228d; --pt: #2b0018; --cabo: #6c7a86;
   --letra: Bahnschrift, "Segoe UI", sans-serif;
 }
 :root[data-tema=grafite] {
@@ -19,6 +19,12 @@
   --b1: #1b2620; --b2: #111814; --h1: #2a3b32; --h2: #1b2620; --p1: #ccff70; --p2: #96e010; --pt: #142000;
   --letra: Consolas, "Cascadia Mono", monospace;
 }
+:root[data-tema=madeira] {
+  --fundo: #1d1a17; --painel: #2d2925; --linha: #4b443c; --texto: #f3e9d6; --apagado: #bfb09a;
+  --certa: #f39a32; --voz: #93dcc6; --perto: #f8e27c; --longe: #e4533a;
+  --escura: #24201d; --risco: #38322c; --visor: #100d0a; --borda: #0e0b09;
+  --b1: #4a433b; --b2: #37312b; --h1: #5b5248; --h2: #453e36; --p1: #cf4630; --p2: #a52b1b; --pt: #fff6e9; --cabo: #b5a994;
+}
 * { box-sizing: border-box; }
 body {
   margin: 0; min-height: 100vh; display: flex; flex-direction: column; gap: 6px; padding: 6px;
@@ -29,6 +35,7 @@ body {
 
 /* Barra de cima */
 .topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 7px 10px; background: linear-gradient(var(--b1), var(--b2)); border: 1px solid var(--borda); border-radius: 4px; box-shadow: inset 0 1px #ffffff1f; }
+.topo select { max-width: 12em; }
 .topo nav, .transporte { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 .aba { padding: 6px 11px; border-radius: 3px; color: var(--apagado); text-decoration: none; font-weight: 600; }
 b.aba { color: var(--certa); background: var(--visor); box-shadow: inset 0 0 0 1px #000; }
@@ -36,6 +43,20 @@ a.aba:hover { color: var(--texto); }
 .visor { flex: 1 1 200px; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 4px 14px; min-height: 38px; background: var(--visor); border-radius: 3px; box-shadow: inset 0 2px 6px #000, 0 1px #ffffff1a; }
 .visor b { font: 700 1.5rem/1 Consolas, monospace; color: var(--certa); text-shadow: 0 0 12px color-mix(in srgb, var(--certa) 55%, transparent); }
 .visor h1 { font-size: 1rem; font-weight: 600; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Tema Madeira: o app vira um aparelho, com tampo e laterais de nogueira (as tábuas são pintadas em tema.js) */
+.tabua { display: none; }
+[data-tema=madeira] body { --lado: 26px; padding: 0 calc(var(--lado) + 8px) 8px; background: linear-gradient(#ffffff0d, transparent 240px), var(--fundo); }
+[data-tema=madeira] .topo { position: relative; isolation: isolate; margin: 0 calc(-1 * var(--lado) - 8px) 2px; padding: 9px calc(var(--lado) + 8px); background: none; border: 0; border-bottom: 1px solid #000; border-radius: 0; box-shadow: inset 0 1px #ffffff2e, 0 3px 7px #000a; }
+[data-tema=madeira] .tabua { display: block; pointer-events: none; }
+[data-tema=madeira] .topo-madeira { z-index: -1; }
+[data-tema=madeira] .lado-esquerdo, [data-tema=madeira] .lado-direito { position: fixed; inset: 0 auto 0 0; z-index: -1; width: var(--lado); height: 100vh; box-shadow: 0 0 9px #000, inset 0 0 0 1px #000; }
+[data-tema=madeira] .lado-direito { inset: 0 0 0 auto; }
+[data-tema=madeira] a.aba { color: var(--texto); text-shadow: 0 1px 2px #000; }
+[data-tema=madeira] a.aba:hover { background: #0005; }
+[data-tema=madeira] :is(button, a.botao) { border-radius: 5px; box-shadow: inset 0 1px #ffffff2b, 0 2px 3px #0007; }
+[data-tema=madeira] :is(.janela, .grupo) { border-radius: 6px; }
+@media (max-width: 700px) { [data-tema=madeira] body { --lado: 10px; } }
 
 /* Botões e campos */
 button, select, a.botao { max-width: 19em; font: inherit; color: var(--texto); background: linear-gradient(var(--b1), var(--b2)); border: 1px solid var(--borda); border-radius: 3px; box-shadow: inset 0 1px #ffffff24; padding: 5px 10px; cursor: pointer; text-decoration: none; }
@@ -53,7 +74,7 @@ input[type=checkbox] { appearance: none; flex: none; width: 13px; height: 13px; 
 input[type=checkbox]:checked { background: var(--certa); box-shadow: 0 0 9px var(--certa), inset 0 1px 2px #fff9; }
 /* Controle deslizante com cara de fader */
 input[type=range] { appearance: none; width: 95px; height: 18px; background: linear-gradient(var(--visor), var(--visor)) center / 100% 4px no-repeat; cursor: pointer; }
-input[type=range]::-webkit-slider-thumb { appearance: none; width: 11px; height: 18px; border-radius: 2px; border: 1px solid var(--borda); background: linear-gradient(90deg, #6c7a86 45%, var(--certa) 45% 55%, #6c7a86 55%); }
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 11px; height: 18px; border-radius: 2px; border: 1px solid var(--borda); background: linear-gradient(90deg, var(--cabo) 45%, var(--certa) 45% 55%, var(--cabo) 55%); }
 output { min-width: 5.2em; color: var(--texto); }
 #nivel { display: block; width: 80px; height: 12px; background: var(--visor); border-radius: 2px; overflow: hidden; box-shadow: inset 0 1px 3px #000; }
 #nivel b { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, var(--voz) 0 4px, transparent 4px 6px); }
