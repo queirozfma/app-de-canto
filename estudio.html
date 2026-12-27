@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- connect-src 'none': a página fica proibida de enviar qualquer coisa pela internet. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'self' file: 'unsafe-inline'; style-src 'self' file: 'unsafe-inline'">
+<title>Estúdio, App de Canto</title>
+<link rel="stylesheet" href="estilo.css">
+<script src="tema.js"></script>
+</head>
+<body>
+<header class="topo">
+  <nav><a class="aba" href="app-de-canto.html" id="volta">Karaokê</a><b class="aba">Estúdio</b></nav>
+  <div class="visor"><h1>Estúdio</h1></div>
+</header>
+
+<div class="barra">
+  <label>Fazer <select id="tipo">
+    <option value="melodia">melodia com a voz</option>
+    <option value="bateria">batida com a boca</option>
+  </select></label>
+  <label id="rotuloInst">Som <select id="inst"></select></label>
+  <label id="rotuloKit">Kit <select id="kit"><option value="">sons do app</option></select></label>
+  <button id="gravar" class="gravar">Gravar camada</button>
+  <button id="montar" hidden>Montar batida clicando</button>
+  <button id="aovivo">Tocar ao vivo</button>
+  <button id="tocar" disabled>Ouvir</button>
+  <button id="parar" disabled>Parar</button>
+</div>
+<div class="barra">
+  <label>Velocidade <input id="bpm" type="number" min="50" max="200" value="90"> BPM</label>
+  <label>Tamanho <select id="compassos"><option value="1">1 compasso</option><option value="2" selected>2 compassos</option><option value="4">4 compassos</option><option value="8">8 compassos</option></select></label>
+  <label>Tom <select id="tom"><option value="auto">descobrir sozinho</option><option value="livre">sem corrigir</option></select></label>
+  <label>Encaixar no ritmo <select id="grade"><option value="0">não</option><option value="2">solto</option><option value="4" selected>firme</option></select></label>
+  <label><input id="metro" type="checkbox" checked> Metrônomo</label>
+  <label>Volume <input id="volume" type="range" min="0" max="100" value="60"></label>
+  <label>Microfone <span id="nivel"><b></b></span></label>
+</div>
+
+<div id="agora"><span id="grande">-</span><div id="andamento"><b></b></div><span id="contagem"></span></div>
+<p id="aviso" role="status">Coloque o fone, escolha o som e clique em Gravar camada.</p>
+
+<div id="camadas" class="barra" style="display:grid"></div>
+<p id="vazio">Cada gravação vira uma camada, e todas tocam juntas em volta. Cantarole uma melodia e ela sai no instrumento que você escolher. Faça "tum", "pá" e "tss" com a boca e sai bumbo, caixa e chimbal.</p>
+<section class="barra navegador">
+  <button id="conectar">Conectar pasta de samples</button><span id="pastaInfo">Use qualquer som das suas pastas. O app só lê: não copia nem muda nada.</span>
+  <label>Pôr em <select id="destino"></select></label><select id="destinoPeca" aria-label="Peça"><option value="">peça pelo nome</option></select>
+  <input id="buscaSom" type="text" placeholder="procurar: kick coala" aria-label="Procurar som" hidden>
+  <input id="pastaArquivos" type="file" webkitdirectory multiple hidden>
+  <div id="achados" hidden></div>
+</section>
+<div class="barra" id="saida" hidden>
+  <button id="midi">Baixar MIDI para o FL Studio</button>
+  <button id="wav">Baixar áudio (WAV)</button>
+</div>
+
+<script src="motor.js"></script>
+<script src="som.js"></script>
+<script src="kits/lista.js"></script>
+<script src="estudio.js"></script>
+<script src="pasta.js"></script>
+<script src="estudio-pasta.js"></script>
+</body>
+</html>

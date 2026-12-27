@@ -1,0 +1,36 @@
+/* Área Autotune. As cores vêm de estilo.css, para os três temas funcionarem. */
+.empurra { flex: 1; }
+.chave { display: flex; }
+.chave button { border-radius: 0; }
+.chave button:first-child { border-radius: 3px 0 0 3px; }
+.chave button:last-child { border-radius: 0 3px 3px 0; }
+.chave [aria-pressed=true] { background: var(--visor); color: var(--certa); font-weight: 700; box-shadow: inset 0 2px 5px #000; }
+.gravando #gravar { background: var(--visor); color: var(--longe); box-shadow: inset 0 0 0 1px var(--longe); }
+
+/* Presets: teclas grandes com luz */
+#presets { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+#presets button { max-width: none; min-height: 74px; padding: 9px 12px; text-align: left; display: flex; flex-direction: column; gap: 3px; border-radius: 4px; border-bottom: 3px solid var(--borda); }
+#presets b { font-size: 1.12rem; }
+#presets small { color: var(--apagado); font-size: .8rem; line-height: 1.25; }
+#presets [aria-pressed=true] { background: var(--visor); border-color: var(--certa); box-shadow: inset 0 0 26px color-mix(in srgb, var(--certa) 26%, transparent); }
+#presets [aria-pressed=true] b { color: var(--certa); }
+
+.visorNotas { flex: 1; min-height: 230px; }
+.legenda .crua { background: var(--voz); }
+.legenda .afinada { background: var(--certa); }
+#palco { position: relative; flex: 1; background: var(--escura); }
+#notas { cursor: pointer; }
+#agulha { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; background: var(--perto); pointer-events: none; }
+#palco #vazio { position: absolute; inset: 0; margin: auto; height: fit-content; text-align: center; max-width: 30rem; padding: 0 16px; pointer-events: none; }
+.calculando #notas { opacity: .45; }
+
+/* Controles: poucos e grandes */
+#controles { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+#controles label { display: grid; grid-template-columns: 1fr auto; gap: 5px 6px; padding: 9px 12px; background: var(--painel); border: 1px solid var(--borda); border-radius: 4px; box-shadow: inset 0 1px #ffffff14; color: var(--texto); font-size: .95rem; }
+#controles output { min-width: 0; color: var(--certa); font: 700 1rem Consolas, monospace; white-space: nowrap; }
+#controles input { grid-column: 1 / -1; width: 100%; height: 28px; margin: 0; background-size: 100% 6px; }
+#controles input::-webkit-slider-thumb { width: 18px; height: 28px; }
+#tomAchado { min-width: 5.5em; }
+
+@media (max-width: 1000px) { #presets { grid-template-columns: repeat(3, 1fr); } #controles { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 560px) { #presets, #controles { grid-template-columns: repeat(2, 1fr); } }

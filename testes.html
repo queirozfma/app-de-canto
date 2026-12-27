@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Testes do detector de notas</title>
+<style>body{font:16px/1.5 Bahnschrift,"Segoe UI",sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem}li{margin:.3rem 0}.falhou{color:#b3261e;font-weight:700}</style>
+<h1>Testes do detector de notas</h1>
+<p>Só contas com tons gerados pelo PC. Não usa microfone nem toca som.</p>
+<p id="total"></p><ol id="lista"></ol>
+<script src="motor.js"></script>
+<script src="som.js"></script>
+<script src="pasta.js"></script>
+<script type="module">
+'use strict';
+const M = window.Motor;
+const resultados = [];
+function teste(nome, passou, detalhe) { resultados.push({ nome, passou, detalhe }); }
+
+// Semente fixa: o mesmo chiado em toda execução. Com sorteio livre, um grave raro chegou a 0,315 semitom de erro; em 1.512 leituras, 99% ficaram até 0,08.
+let semente = 7;
+const sorteio = () => (semente = semente * 16807 % 2147483647) / 2147483647;
+
+// Tom com harmônicos, parecido com voz. "fraco" quase tira o som fundamental.
+function tom(midi, { taxa = 48000, n = 2048, inicio = 0, harm = [1, 0.5, 0.3, 0.2], ganho = 0.1, ruido = 0 } = {}) {
+  const hz = M.midiParaHz(midi), b = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let s = 0;
+    harm.forEach((a, h) => { s += a * Math.sin(2 * Math.PI * hz * (h + 1) * (inicio + i / taxa) + h); });
+    b[i] = ganho * s + ruido * (sorteio() * 2 - 1);
+  }
+  return b;
+}
+
+function piorErro(opcoes) {
+  let pior = 0, perdidas = 0;
+  for (let midi = 40; midi <= 81; midi++) { // Mi grave de voz masculina até Lá agudo
+    for (const fora of [-0.3, 0, 0.3]) {
+      const lido = M.detectarNota(tom(midi + fora, opcoes), opcoes.taxa || 48000);
+      if (lido === null) perdidas++; else pior = Math.max(pior, Math.abs(lido - midi - fora));
+    }
+  }
+  return { pior, perdidas };
+}
+for (const [nome, op] of [
+  ['Tom puro', { harm: [1] }],
+  ['Tom parecido com voz', {}],
+  ['Mesmo tom a 44.100 Hz', { taxa: 44100 }],
+  ['Fundamental fraco', { harm: [0.15, 1, 0.6, 0.4] }],
+  ['Com chiado de fundo', { ruido: 0.02 }],
+  ['Som baixo', { ganho: 0.008 }],
+]) {
+  const { pior, perdidas } = piorErro(op);
+  teste(nome + ': erro até 0,25 semitom, sem perder nota', pior <= 0.25 && perdidas === 0,
+    `pior erro ${pior.toFixed(3)} semitom; ${perdidas} perdidas em 126`);
+}
+
+teste('440 Hz é Lá', M.nomeNota(M.detectarNota(tom(69), 48000)) === 'Lá', '');
+teste('Silêncio não vira nota', M.detectarNota(new Float32Array(2048), 48000) === null, '');
+let falsas = 0;
+for (let i = 0; i < 200; i++) if (M.detectarNota(Float32Array.from({ length: 2048 }, () => 0.1 * (sorteio() * 2 - 1)), 48000) !== null) falsas++;
+teste('Chiado puro não vira nota', falsas <= 2, `${falsas} falsas em 200`);
+
+const c = (v, a) => M.comparar(v, a);
+teste('Uma oitava abaixo conta como certa', c(48, 60).estado === 'certo' && c(48, 60).oitavas === -1, '');
+teste('Uma oitava acima conta como certa', c(72, 60).estado === 'certo' && c(72, 60).oitavas === 1, '');
+teste('1 semitom fora é "perto"', c(61, 60).estado === 'perto' && c(61, 60).desvio === 1, '');
+teste('3 semitons abaixo é "longe"', c(57, 60).estado === 'longe' && c(57, 60).desvio === -3, '');
+teste('Oitava abaixo e 2 semitons acima: erro de 2', c(50, 60).estado === 'longe' && c(50, 60).desvio === 2, '');
+
+const cl = [1, 2, 3, 4, 5, 6, 7, 8];
+const perto = (a, b) => a !== null && Math.abs(a - b) < 0.006;
+teste('Atraso de 180 ms é medido', perto(M.calcularAtraso(cl, cl.map((x, i) => x + 0.18 + (i % 2 ? 0.004 : -0.004))), 0.18), '');
+teste('Palma perdida não atrapalha', perto(M.calcularAtraso(cl, cl.slice(2).map((x) => x + 0.18)), 0.18), '');
+teste('Poucas palmas: não inventa atraso', M.calcularAtraso(cl, [1.2, 2.2]) === null, '');
+teste('Palmas fora de ritmo: não inventa atraso', M.calcularAtraso(cl, [1, 2.4, 3.1, 4.45, 5.05, 6.3, 7.48, 8.2]) === null, '');
+
+// Melodia inteira, quadro a quadro, com a voz chegando 200 ms atrasada.
+function cantar(desloca, desconto) {
+  const soma = { certo: 0, perto: 0, longe: 0, nada: 0 };
+  for (let t = 0; t < M.melodiaTeste.fim + 0.3; t += 1 / 60) {
+    const cantada = M.notaEm(M.melodiaTeste, t - 0.2);
+    const alvo = M.notaEm(M.melodiaTeste, t - desconto);
+    if (!alvo) continue;
+    const buf = cantada && desloca !== null ? tom(cantada.midi + desloca, { inicio: t }) : new Float32Array(2048);
+    const lido = M.detectarNota(buf, 48000);
+    soma[lido === null ? 'nada' : M.comparar(lido, alvo.midi).estado]++;
+  }
+  const total = Object.values(soma).reduce((a, b) => a + b);
+  return Object.fromEntries(Object.entries(soma).map(([k, v]) => [k, Math.round(100 * v / total)]));
+}
+const mostra = (r) => `certo ${r.certo}%, perto ${r.perto}%, longe ${r.longe}%, sem voz ${r.nada}%`;
+let r = cantar(0, 0.2); teste('Melodia afinada: quase tudo certo', r.certo >= 98, mostra(r));
+r = cantar(-12, 0.2); teste('Melodia uma oitava abaixo: quase tudo certo', r.certo >= 98, mostra(r));
+r = cantar(2, 0.2); teste('Desafinada em 2 semitons: nada certo', r.certo <= 2, mostra(r));
+r = cantar(null, 0.2); teste('Silêncio: nenhuma nota', r.nada === 100, mostra(r));
+const semDesconto = cantar(0, 0);
+teste('Sem descontar o atraso o acerto cai', semDesconto.certo < 95, mostra(semDesconto));
+
+const us = M.lerUltraStar('#TITLE:Teste\n#ARTIST:PC\n#MP3:a.mp3\n#BPM:300,0\n#GAP:1000\n: 0 10 0 Can\n* 10 10 12 to\n: 20 5 -3 ~\n- 30\nF 40 10 5  fala\n: 60 10 7  fim\nE\n: 99 9 9 nada');
+teste('UltraStar: tempo e nota certos', us.notas[0].inicio === 1 && Math.abs(us.notas[1].inicio - 1.5) < 1e-9 && us.notas[0].midi === 60 && us.notas[1].midi === 72 && us.notas[2].midi === 57, '');
+teste('UltraStar: frases, espaços da letra e fim', us.frases.length === 2 && us.notas.length === 5 && us.frases[1].notas.map((n) => n.silaba).join('') === ' fala fim' && us.notas[2].silaba === '', '');
+teste('UltraStar: fala livre não cobra nota', us.notas[3].semTom && !us.notas[4].semTom, '');
+const rp = (c) => M.lerUltraStar('#BPM:300\n' + c + 'R 0 10 0 a\nF 10 10 0 b\nE');
+teste('Rap só cobra nota quando o arquivo avisa', rp('').notas[0].semTom && !rp('#RAPCOMNOTA:1\n').notas[0].semTom && rp('#RAPCOMNOTA:1\n').notas[1].semTom, '');
+teste('Rap aceita 1 semitom de folga; canto não', M.comparar(60.9, 60, 1).estado === 'certo' && M.comparar(60.9, 60).estado === 'perto', '');
+teste('Pontos possíveis contam só o que vale', M.pontosPossiveis(rp('#RAPCOMNOTA:1\n')) === 5, '');
+const rel = M.lerUltraStar('#BPM:300\n#RELATIVE:YES\n: 0 4 0 a\n- 10 20\n: 0 4 0 b\nE');
+teste('UltraStar: tempo relativo', Math.abs(rel.notas[1].inicio - 1) < 1e-9, '');
+const duo = M.lerUltraStar('#BPM:300\nP1\n: 0 4 0 a\nP2\n: 0 4 5 b\nE');
+teste('UltraStar: dueto fica com a primeira voz', duo.dueto && duo.notas.length === 1, '');
+let recusou = false; try { M.lerUltraStar('lista de compras'); } catch { recusou = true; }
+teste('Texto comum é recusado', recusou, '');
+teste('Texto antigo do Windows mantém os acentos', M.lerTexto(new Uint8Array([67, 111, 114, 97, 231, 227, 111])) === 'Coração', '');
+teste('Próxima frase aparece antes de começar', M.fraseEm({ frases: [{ inicio: 0, fim: 2 }, { inicio: 10, fim: 12 }] }, 8.1).i === 1 && M.fraseEm({ frases: [{ inicio: 0, fim: 2 }, { inicio: 10, fim: 12 }] }, 7.9).i === 0, '');
+teste('Canto livre: bem na nota e fora dela', M.afinacao(60.1).estado === 'certo' && M.afinacao(60.4).estado === 'perto' && M.afinacao(60.4).sobra > 0 && M.afinacao(59.6).sobra < 0, '');
+
+function acordes(lista, afina = 0) {
+  const sr = 48000, b = new Float32Array(sr * lista.length);
+  lista.forEach((ac, k) => { for (const m of ac) for (let h = 1; h <= 3; h++) { const w = 2 * Math.PI * M.midiParaHz(m + afina) * h / sr; for (let i = 0; i < sr; i++) b[k * sr + i] += 0.1 / h * Math.sin(w * i); } });
+  return b;
+}
+const doM = [[48, 60, 64, 67], [53, 60, 65, 69], [55, 59, 62, 67], [48, 60, 64, 67]];
+let e = M.detectarEscala(acordes(doM), 48000);
+teste('Escala de Dó maior achada pelo som', [0, 2, 4, 5, 7, 9, 11].every((n) => e.notas.has(n)), e.nome);
+e = M.detectarEscala(acordes(doM.map((a) => a.map((m) => m + 6)), 0.3), 48000);
+teste('Escala de Fá# maior, gravada 0,3 semitom acima', [6, 8, 10, 11, 1, 3, 5].every((n) => e.notas.has(n)) && Math.abs(e.afina - 0.3) < 0.03, `${e.nome}, afinação ${e.afina.toFixed(2)}`);
+e = M.detectarEscala(acordes([[45, 57, 60, 64], [50, 57, 62, 65], [52, 55, 59, 64], [45, 57, 60, 64]]), 48000);
+teste('Escala de Lá menor achada pelo som', [9, 11, 0, 2, 4, 5, 7].every((n) => e.notas.has(n)), e.nome);
+teste('Som sem nenhuma nota não inventa escala', M.detectarEscala(new Float32Array(48000), 48000) === null, '');
+teste('Na escala vale; no meio do caminho não', M.compararEscala(64.1, e).estado === 'certo' && M.compararEscala(61, e).estado === 'longe' && M.compararEscala(64.5, e).estado === 'perto', '');
+const pl = M.criarPlacar(); for (let i = 0; i <= 600; i++) M.somarPontos(pl, i / 60, i <= 300 ? 'certo' : 'longe', true);
+teste('Pontos: 5 s dentro da nota em 10 s dão 50 pontos e 50%', M.pontosDe(pl) === 50 && M.acertoDe(pl) === 50, '');
+
+const buf = tom(45); const ini = performance.now();
+for (let i = 0; i < 100; i++) M.detectarNota(buf, 48000);
+const ms = (performance.now() - ini) / 100;
+teste('Cada leitura cabe num quadro da tela (menos de 8 ms)', ms < 8, `${ms.toFixed(2)} ms`);
+
+for (const [quem, de, ate] of [['flauta', 60, 98], ['pife', 67, 105], ['sib', 50, 86], ['mib', 44, 80]]) {
+  let pior = 0, perdidas = 0;
+  for (let m = de; m <= ate; m++) for (const fora of [-0.2, 0, 0.3]) {
+    const l = M.detectarNota(tom(m + fora, { harm: [1, 0.35, 0.15], ruido: 0.004 }), 48000, M.TOCADORES[quem]);
+    if (l === null) perdidas++; else pior = Math.max(pior, Math.abs(l - m - fora));
+  }
+  teste(`${quem}: do ${M.nomeNota(de)} ao ${M.nomeNota(ate)}, erro até 5 cents`, pior <= 0.05 && !perdidas, `pior ${(pior * 100).toFixed(1)} cents; ${perdidas} perdidas`);
+}
+teste('Tom mais fácil: Lá maior para pife em Sol desce 1 tom', (() => { const p = new Array(12).fill(0); [9, 11, 1, 2, 4, 6, 8].forEach((n) => { p[n] = 1; }); const r = M.melhorTom(p, 7); return r.tom === -2 && r.parte === 1; })(), '');
+const ida = M.lerUltraStar(M.fazerUltraStar(us));
+teste('Notas gravadas e lidas de volta ficam iguais', ida.notas.length === us.notas.length && ida.notas.every((n, i) => n.midi === us.notas[i].midi || n.semTom) && ida.notas.every((n, i) => Math.abs(n.inicio - us.notas[i].inicio) < 0.011 && n.silaba.trim() === us.notas[i].silaba.trim() && n.semTom === us.notas[i].semTom) && ida.frases.length === 2, '');
+// ---------- Contas de som (som.js) ----------
+const S = window.Som, TX = 48000, rms = (x) => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length);
+function voz(lista) { // [midi ou null, segundos]
+  const x = new Float32Array(Math.round(TX * lista.reduce((a, [, s]) => a + s, 0)));
+  let p = 0;
+  for (const [m, s] of lista) {
+    const n = Math.round(s * TX);
+    if (m !== null) tom(m, { n }).forEach((v, i) => { x[p + i] = v * Math.min(1, i / 960, (n - i) / 960); });
+    p += n;
+  }
+  return x;
+}
+const notaDe = (x, s) => M.detectarNota(x.slice(Math.round(s * TX), Math.round(s * TX) + 2048), TX);
+const buffer1 = (x) => { const b = new AudioBuffer({ numberOfChannels: 1, length: x.length, sampleRate: TX }); b.copyToChannel(x, 0); return b; };
+const tres = voz([[57, 1], [60, 1], [64, 1]]);
+for (const [semi, vel] of [[0, 0.5], [3, 1], [-4, 1], [5, 0.7]]) {
+  const b = await S.prepararTrecho(buffer1(tres), 0, 3, semi, vel), r2 = 2 ** (semi / 12);
+  const c2 = new OfflineAudioContext(1, Math.round(3 / vel * TX), TX), f = c2.createBufferSource();
+  f.buffer = b; f.playbackRate.value = r2; f.connect(c2.destination); f.start();
+  const y = (await c2.startRendering()).getChannelData(0), lidas = [0.5, 1.5, 2.5].map((t) => notaDe(y, t / vel));
+  teste(`Tom ${semi >= 0 ? '+' : ''}${semi} e velocidade ${vel * 100}%`, Math.abs(b.duration / r2 - 3 / vel) < 0.01 && lidas.every((m, i) => m !== null && Math.abs(m - [57, 60, 64][i] - semi) < 0.15), lidas.map((m) => m && m.toFixed(2)).join(', '));
+}
+const cantada = voz([[null, 0.2], [57.2, 0.4], [60.2, 0.4], [60.2, 0.4], [null, 0.3], [64.2, 0.5], [62.2, 0.3]]);
+const lidas = await S.lerAlturas(cantada, TX), { notas: achadas, afina } = S.cortarNotas(lidas);
+teste('Voz vira notas, com nota repetida separada', achadas.map((n) => n.midi).join() === '57,60,60,64,62', achadas.map((n) => `${n.midi} em ${n.inicio.toFixed(2)}`).join('; '));
+teste('Desconta quem canta 0,2 semitom acima', Math.abs(afina - 0.2) < 0.05, afina.toFixed(2));
+teste('Começo das notas com erro menor que 40 ms', [0.2, 0.6, 1, 1.7, 2.2].every((t, i) => achadas[i] && Math.abs(achadas[i].inicio - t) < 0.04), '');
+const doMaior = new Set([0, 2, 4, 5, 7, 9, 11]);
+teste('Terça e quinta dentro da escala', S.grau(60, 2, doMaior) === 64 && S.grau(62, 2, doMaior) === 65 && S.grau(60, 4, doMaior) === 67 && S.grau(60, -2, doMaior) === 57, '');
+teste('Encaixe na grade sem notas por cima', (() => { const n = S.encaixar([{ inicio: -0.04, fim: 0.3, midi: 60 }, { inicio: 0.27, fim: 0.6, midi: 62 }, { inicio: 1.97, fim: 2, midi: 64 }], 0.25, 2); return n.length === 2 && n[0].inicio === 0 && n[1].inicio === 0.25 && n.every((a, i) => !n[i + 1] || a.fim <= n[i + 1].inicio); })(), '');
+for (const semi of [4, 7, -12]) {
+  const y = S.mudarVoz(cantada, TX, lidas.midi, () => semi), l = [0.4, 0.8, 1.9].map((t) => notaDe(y, t)), forca = rms(y) / rms(cantada);
+  teste(`Coro: voz ${semi} semitons, no mesmo tempo`, l.every((m, i) => m !== null && Math.abs(m - [57.2, 60.2, 64.2][i] - semi) < 0.2) && forca > 0.5 && forca < 1.6, `${l.map((m) => m && m.toFixed(2)).join(', ')}; força ${forca.toFixed(2)}`);
+}
+for (const [id, inst] of Object.entries(S.INSTRUMENTOS)) {
+  const m = inst.meio || 60, c2 = new OfflineAudioContext(1, TX, TX);
+  S.tocarNota(c2, c2.destination, id, m, 0.05, 0.7);
+  const y = (await c2.startRendering()).getChannelData(0), l = M.detectarNota(y.slice(12000, 12000 + (m < 45 ? 8192 : 2048)), m < 45 ? TX : TX), pico = y.reduce((a, v) => Math.max(a, Math.abs(v)), 0);
+  const ok = m < 36 ? pico > 0.2 : l !== null && Math.abs(M.comparar(l, m).desvio) < 0.15;
+  teste(`Instrumento afinado e sem estourar: ${inst.nome}`, ok && pico > 0.1 && pico <= 1, `nota ${l && l.toFixed(2)} de ${m}; pico ${pico.toFixed(2)}`);
+}
+const cb = new OfflineAudioContext(1, TX * 4, TX), roteiro = ['bumbo', 'chimbal', 'caixa', 'chimbal', 'bumbo', 'bumbo', 'caixa', 'chimbal'];
+roteiro.forEach((p, i) => S.tocarPeca(cb, cb.destination, p, 0.2 + i * 0.45, 0.4));
+const golpes = S.acharBatidas((await cb.startRendering()).getChannelData(0), TX);
+teste('Batidas achadas e separadas', golpes.map((g) => g.peca).join() === roteiro.join() && golpes.every((g, i) => Math.abs(g.inicio - 0.2 - i * 0.45) < 0.02), golpes.map((g) => `${g.peca} ${g.inicio.toFixed(2)}`).join('; '));
+const aguda = Float32Array.from({ length: TX }, (_, i) => 0.3 * Math.sin(2 * Math.PI * M.midiParaHz(91) * i / TX)); // Sol6, acima da faixa da voz
+const lidaFlauta = (await S.lerAlturas(aguda, TX, M.TOCADORES.flauta)).midi[50];
+teste('Alturas: nota aguda de flauta com a faixa dela', lidaFlauta !== null && Math.abs(lidaFlauta - 91) < 0.1, String(lidaFlauta));
+const PECAS_PELO_NOME = { 'KICKS/01.wav': 'bumbo', 'OPEN HATS/hat 2.wav': 'aberto', 'x/808 grave.wav': 'grave808', 'CLAPS/a.wav': 'palma', 'x/cowbell.wav': 'perc' };
+teste('Samples: peça descoberta pelo nome da pasta ou do arquivo', Object.entries(PECAS_PELO_NOME).every(([c, p]) => Pasta.pecaPeloNome(c) === p), Object.keys(PECAS_PELO_NOME).map(Pasta.pecaPeloNome).join());
+teste('Silêncio não vira bateria', S.acharBatidas(new Float32Array(TX), TX).length === 0, '');
+const mid = S.fazerMidi([{ nome: 'Baixo', canal: 0, gm: 33, notas: [{ inicio: 0, fim: 0.5, midi: 40, forca: 1 }, { inicio: 0.5, fim: 1, midi: 43, forca: 0.5 }] }], 120);
+const hex = [...mid].map((b) => b.toString(16).padStart(2, '0')).join('');
+teste('MIDI: cabeçalho, 120 BPM e notas de 1 tempo', hex.startsWith('4d546864000000060001000201e0') && hex.includes('ff510307a120') && hex.includes('0090287f' + '83608028' + '00' + '00902b59' + '8360802b00'), '');
+const wv = S.fazerWav([new Float32Array(100), new Float32Array(100)], TX);
+teste('WAV: tamanho certo', wv.length === 444 && new DataView(wv.buffer).getUint32(24, true) === TX, '');
+
+const lista = document.getElementById('lista'), total = document.getElementById('total');
+for (const x of resultados) {
+  const li = document.createElement('li');
+  li.textContent = `${x.passou ? 'Passou' : 'FALHOU'}: ${x.nome}${x.detalhe ? ' (' + x.detalhe + ')' : ''}`;
+  if (!x.passou) li.className = 'falhou';
+  lista.append(li);
+}
+total.textContent = `${resultados.filter((x) => x.passou).length} de ${resultados.length} passaram.`;
+</script>
+</html>

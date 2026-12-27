@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- connect-src 'none': a página fica proibida de enviar qualquer coisa pela internet. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'self' file: 'unsafe-inline'; style-src 'self' file: 'unsafe-inline'">
+<title>Sampler, App de Canto</title>
+<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="sampler.css">
+<script src="tema.js"></script>
+</head>
+<body>
+<header class="topo">
+  <nav><a class="aba" href="app-de-canto.html">Karaokê</a><a class="aba" href="estudio.html">Estúdio</a><b class="aba">Sampler</b></nav>
+  <div class="visor"><h1>Sampler</h1><b id="relogio">1.1</b><span id="aviso" role="status"></span></div>
+</header>
+
+<div class="barra comandos">
+  <button id="gravar" class="gravar">Gravar</button>
+  <button id="tocar">Tocar</button>
+  <button id="desfazer" disabled title="Ctrl+Z">Desfazer</button>
+  <label>Velocidade <input id="bpm" type="number" min="50" max="200" value="90"> BPM</label>
+  <label>Tamanho <select id="compassos"><option value="1">1 compasso</option><option value="2" selected>2 compassos</option><option value="4">4 compassos</option><option value="8">8 compassos</option></select></label>
+  <label>Encaixe <select id="grade"><option value="0">livre</option><option value="0.5">1/8</option><option value="0.25" selected>1/16</option><option value="0.125">1/32</option><option value="tercina">tercina</option></select></label>
+  <label title="Atrasa uma batida sim, outra não. 50% é reto.">Balanço <input id="balanco" type="range" min="50" max="75" value="50"><output id="balancoTxt">50%</output></label>
+  <label><input id="metro" type="checkbox" checked> Metrônomo</label>
+  <label>Volume <input id="volume" type="range" min="0" max="100" value="60"></label>
+</div>
+
+<main class="oficina">
+  <section class="janela" id="areaPads" aria-label="Pads">
+    <div class="barraTitulo"><div id="bancos" role="group" aria-label="Banco"></div>
+      <select id="kit" aria-label="Carregar kit no banco"><option value="">Carregar kit...</option></select></div>
+    <div id="pads"></div>
+  </section>
+  <section class="janela" id="areaSom">
+    <div class="barraTitulo"><div id="abas" role="group" aria-label="Painel"><button data-aba="pad">Pad</button><button data-aba="cortar">Cortar</button><button data-aba="pasta">Pasta</button></div>
+      <span id="nomeSom"></span><button id="abrir">Abrir som</button><input id="arquivos" type="file" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff" multiple hidden></div>
+    <div id="caixaOnda"><canvas id="onda"></canvas><p id="ondaVazia"></p></div>
+    <div class="controles" id="painel-pad">
+      <label>Volume <input id="pVol" type="range" min="0" max="150"><output id="pVolTxt"></output></label>
+      <label>Afinação <input id="pTom" type="range" min="-24" max="24"><output id="pTomTxt"></output></label>
+      <label>Ajuste fino <input id="pFino" type="range" min="-50" max="50"><output id="pFinoTxt"></output></label>
+      <label>Modo <select id="pModo"><option value="toque">um toque</option><option value="segurar">segurar</option><option value="volta">em volta</option></select></label>
+      <label title="Pads do mesmo grupo se calam: só o último toca.">Grupo de corte <select id="pGrupo"><option value="0">nenhum</option></select></label>
+      <label><input id="pInv" type="checkbox"> Inverter</label>
+      <button id="pInteiro">Som inteiro</button><button id="pCortar">Cortar este som</button><button id="pBaixar">Baixar som</button><button id="pApagar">Esvaziar pad</button>
+    </div>
+    <div class="controles" id="painel-cortar" hidden>
+      <button id="porAtaque">Por ataque</button>
+      <label>Sensibilidade <input id="sens" type="range" min="0" max="100" value="60"></label>
+      <button id="porIguais">Partes iguais</button>
+      <select id="partes" aria-label="Quantas partes"><option>2</option><option>4</option><option>8</option><option selected>16</option><option>32</option></select>
+      <button id="limparCortes">Limpar cortes</button>
+      <button id="usarBpm" title="Calcula a velocidade pela duração entre início e fim">Usar velocidade do trecho</button>
+      <span class="quebra"></span>
+      <button id="jogar" class="principal">Jogar nos pads</button>
+      <label>a partir do <select id="jogarEm"></select></label>
+      <label><input id="secalam" type="checkbox" checked> Um pedaço cala o outro</label>
+      <span class="dica">Clique: ouvir. Arraste: ajustar. Duplo clique: criar corte. Botão direito: tirar. Roda: zoom.</span>
+    </div>
+    <div class="controles navegador" id="painel-pasta" hidden>
+      <button id="conectar">Conectar pasta de samples</button><span id="pastaInfo">O app só lê: não copia nem muda nada.</span>
+      <input id="buscaSom" type="text" placeholder="procurar: kick coala" aria-label="Procurar som" hidden>
+      <button id="porNoPad" disabled>Pôr no pad</button><button id="porNoCorte" disabled>Cortar este som</button>
+      <input id="pastaArquivos" type="file" webkitdirectory multiple hidden>
+      <div id="achados" hidden></div>
+    </div>
+  </section>
+</main>
+
+<section class="janela" id="areaSeq" aria-label="Sequência">
+  <div class="barraTitulo"><span>Sequência</span><span class="legenda" id="seqInfo"></span>
+    <div><button id="limparSeq">Limpar</button><button id="midi">Baixar MIDI</button><button id="wav">Baixar WAV</button></div></div>
+  <div id="caixaSeq"><canvas id="seq"></canvas></div>
+</section>
+
+<script src="motor.js"></script>
+<script src="som.js"></script>
+<script src="kits/lista.js"></script>
+<script src="pasta.js"></script>
+<script src="sampler-som.js"></script>
+<script src="sampler-cortes.js"></script>
+<script src="sampler-tocar.js"></script>
+<script src="sampler-onda.js"></script>
+<script src="sampler-grade.js"></script>
+<script src="sampler.js"></script>
+</body>
+</html>

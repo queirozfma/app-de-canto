@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- connect-src 'none': a página fica proibida de enviar qualquer coisa pela internet. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'self' file: 'unsafe-inline'; style-src 'self' file: 'unsafe-inline'">
+<title>Autotune, App de Canto</title>
+<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="autotune.css">
+<script src="tema.js"></script>
+</head>
+<body>
+<header class="topo">
+  <nav><a class="aba" href="inicio.html">Início</a><b class="aba">Autotune</b></nav>
+  <div class="visor"><h1 id="titulo">Autotune</h1></div>
+</header>
+
+<div class="barra">
+  <button id="gravar" class="gravar">Gravar voz</button>
+  <button id="abrir">Abrir áudio de voz</button>
+  <button id="exemplo">Voz de exemplo</button>
+  <input id="arquivo" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" hidden>
+  <label>Microfone <span id="nivel"><b></b></span></label>
+  <span class="empurra"></span>
+  <button id="tocar" class="principal" disabled>Tocar</button>
+  <div class="chave" role="group" aria-label="Comparar">
+    <button id="ouvirAntes" aria-pressed="false">Antes</button><button id="ouvirDepois" aria-pressed="true">Depois</button>
+  </div>
+  <label>Volume <input id="volume" type="range" min="0" max="100" value="60"></label>
+  <button id="baixar" disabled>Baixar WAV</button>
+</div>
+
+<div id="presets" role="group" aria-label="Presets"></div>
+
+<section class="janela visorNotas">
+  <h2 class="barraTitulo"><span id="nomeVoz">Sua voz</span><span class="legenda"><i class="crua"></i>como você cantou<i class="afinada"></i>como ficou</span></h2>
+  <div id="palco">
+    <canvas id="notas" aria-label="Altura da voz antes e depois. Clique para tocar daquele ponto."></canvas>
+    <div id="agulha" hidden></div>
+    <p id="vazio">Grave uma frase, ou clique em Voz de exemplo para ouvir uma voz desafinada feita pelo PC.</p>
+  </div>
+</section>
+
+<div id="controles"></div>
+
+<div class="barra">
+  <label>Tom da música <select id="tom"><option value="auto">descobrir sozinho</option><option value="todas">as 12 notas</option></select></label>
+  <output id="tomAchado"></output>
+  <label>Velocidade da música <input id="bpm" type="number" min="50" max="200" value="140"> BPM</label>
+  <label>Eco a cada <select id="divisao"><option value="0.5">meio tempo</option><option value="0.75">3/4 de tempo</option><option value="1">1 tempo</option><option value="2">2 tempos</option></select></label>
+  <label>Telefone <select id="telefone"><option value="nao">não</option><option value="toda">voz toda</option><option value="alternado">frase sim, frase não</option></select></label>
+</div>
+<p id="aviso" role="status">Cante sem música tocando no ambiente: o microfone precisa ouvir só a voz.</p>
+
+<script src="motor.js"></script>
+<script src="som.js"></script>
+<script src="autotune-afinar.js"></script>
+<script src="autotune-presets.js"></script>
+<script src="autotune-efeitos.js"></script>
+<script src="autotune-exemplo.js"></script>
+<script src="autotune-ouvir.js"></script>
+<script src="autotune-desenho.js"></script>
+<script src="autotune.js"></script>
+</body>
+</html>

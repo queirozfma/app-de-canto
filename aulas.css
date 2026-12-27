@@ -1,0 +1,109 @@
+/* Aulas: partitura, grade de ritmo, cifras e diagnóstico. As cores vêm das variáveis de estilo.css. */
+.aulas { height: 100vh; min-height: 640px; }
+.aulas .mesa { min-height: 0; }
+.aulas .barra input[type=number] { width: 4em; }
+.aulas .barra select { max-width: 13em; }
+.aulas input[type=range] { width: 80px; }
+#ficha { color: var(--apagado); font-size: .88rem; white-space: nowrap; }
+#compassoAgora { min-width: 2.6em; }
+.aulas .visor h1 { flex: 1; }
+.faixas { display: flex; flex-wrap: wrap; gap: 6px 12px; flex: 1; }
+.aulas output { min-width: 4.6em; }
+.estimativa { margin: 0; padding: 0 10px 2px; font-size: .82rem; color: var(--apagado); }
+
+/* Forma da música */
+#forma { position: relative; display: flex; gap: 2px; height: 26px; flex: none; }
+.parte { --cor: var(--certa); min-width: 0; max-width: none; padding: 0; border-radius: 2px; font-weight: 700; font-size: .82rem; color: var(--texto); background: color-mix(in srgb, var(--cor) 30%, var(--visor)); }
+.parte:hover:not(:disabled) { background: color-mix(in srgb, var(--cor) 50%, var(--visor)); }
+.parte[data-letra=B], .parte[data-letra=F] { --cor: var(--voz); }
+.parte[data-letra=C], .parte[data-letra=G] { --cor: var(--perto); }
+.parte[data-letra=D], .parte[data-letra=H] { --cor: var(--longe); }
+.parte[data-letra=E], .parte[data-letra=F], .parte[data-letra=G], .parte[data-letra=H] { background: color-mix(in srgb, var(--cor) 14%, var(--visor)); }
+.trecho { position: absolute; inset: -2px auto -2px 0; min-width: 5px; border: 2px solid var(--texto); border-radius: 3px; pointer-events: none; }
+
+/* Janelas */
+.abas { display: flex; gap: 4px; margin: -4px 0 -4px -10px; }
+.abas button { padding: 6px 16px; border: 0; border-radius: 0; box-shadow: none; background: none; color: var(--apagado); font-weight: 600; }
+.abas button[aria-selected=true] { background: var(--visor); color: var(--certa); }
+.aulas .barraTitulo { align-items: center; }
+#painel { flex: 1; overflow: auto; padding: 8px 10px; background: var(--escura); }
+#lado { flex: 1; overflow: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.dica { margin: 0; color: var(--apagado); font-size: .92rem; }
+.ao-vivo { align-self: stretch; display: grid; min-height: 84px; padding: 8px 12px; background: var(--visor); border-radius: 3px; box-shadow: inset 0 2px 6px #000; }
+.nota-agora { font-size: 2.3rem; line-height: 1.15; }
+.nota-certa { color: var(--apagado); font-size: .88rem; min-height: 1.3em; }
+.numeros { align-self: stretch; display: flex; gap: 18px; padding: 8px 12px; background: var(--visor); border-radius: 3px; box-shadow: inset 0 2px 6px #000; color: var(--apagado); font-size: .85rem; }
+.numero b { display: block; font: 700 1.6rem/1.15 Consolas, monospace; color: var(--voz); }
+.erros { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 3px 14px; font-size: .9rem; }
+.indicacao { border-left: 3px solid var(--certa); padding-left: 10px; font-size: .92rem; }
+.indicacao p { margin: 2px 0 0; color: var(--apagado); }
+.nota-agora.certa, .respostas .certa { color: var(--voz); }
+.nota-agora.perto { color: var(--perto); }
+.nota-agora.longe, .respostas .longe { color: var(--longe); }
+
+/* Partitura */
+.partitura { display: block; overflow: visible; }
+.partitura text, .grade text { font-family: var(--letra); }
+.partitura .pauta, .grade .pauta { stroke: color-mix(in srgb, var(--texto) 34%, transparent); stroke-width: 1; }
+.travessao { stroke: color-mix(in srgb, var(--texto) 60%, transparent); stroke-width: 1.2; }
+.partitura .clave, .partitura .acidente, .partitura .sinal { font-family: "Segoe UI Symbol", "Noto Music", sans-serif; fill: var(--texto); }
+.clave { font-size: 38px; }
+.partitura .acidente { font-size: 16px; }
+.partitura .sinal { font-size: 30px; }
+.formula { font: 700 21px/1 Georgia, serif !important; fill: var(--texto); }
+.numero { font-size: 11px; fill: var(--apagado); }
+.letra-parte { font-size: 12px; font-weight: 700; fill: var(--perto); }
+.cifra { font-size: 15px; font-weight: 700; fill: var(--certa); }
+.cabeca, .ponto, .barra-nota, .pausa { fill: var(--tinta, var(--texto)); }
+.vazada { fill: none; stroke: var(--tinta, var(--texto)); stroke-width: 2; }
+.haste { stroke: var(--tinta, var(--texto)); stroke-width: 1.4; }
+.ligadura { fill: none; stroke: var(--texto); stroke-width: 1.5; }
+.cursor { stroke: var(--certa); stroke-width: 2; }
+.nota.certa, .resultado.certa { --tinta: var(--voz); }
+.nota.perto, .resultado.perto { --tinta: var(--perto); }
+.nota.longe, .resultado.longe { --tinta: var(--longe); }
+.nota.faltou, .resultado.faltou { --tinta: var(--apagado); }
+.nota.faltou { opacity: .55; }
+.resultado text { font-size: 11px; font-weight: 700; text-anchor: middle; fill: var(--tinta); }
+
+.resultado .hora { font-size: 15px; fill: var(--perto); }
+
+/* Grade de ritmo */
+.grades { display: grid; gap: 12px; }
+.grade { display: block; }
+.tempo-a { fill: var(--escura); }
+.tempo-b { fill: var(--risco); }
+.casa { fill: color-mix(in srgb, var(--texto) 7%, transparent); }
+.golpe { fill: var(--certa); }
+.golpe.caixa { fill: var(--perto); }
+.golpe.chimbal { fill: var(--voz); }
+.golpe.melodia { fill: color-mix(in srgb, var(--texto) 62%, transparent); }
+.nome-faixa { font-size: 13px; fill: var(--apagado); }
+.nome-faixa.alvo, .nome-faixa.voce { fill: var(--texto); font-weight: 700; }
+.hora-certa { stroke: color-mix(in srgb, var(--texto) 45%, transparent); stroke-width: 2; stroke-dasharray: 3 3; }
+.batida.certa, .desvio.certa { fill: var(--voz); }
+.batida.perto, .desvio.perto { fill: var(--perto); }
+.batida.longe, .desvio.longe { fill: var(--longe); }
+.batida.faltou { fill: none; }
+.batida.sobra { fill: var(--apagado); }
+.desvio { font-size: 11px; text-anchor: middle; }
+.desvio.faltou { fill: var(--apagado); font-weight: 700; }
+
+/* Harmonia */
+.cifras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.cartao { padding: 5px 10px 7px; background: var(--visor); border: 1px solid var(--borda); border-radius: 3px; }
+.cartao.agora { border-color: var(--certa); box-shadow: 0 0 12px color-mix(in srgb, var(--certa) 40%, transparent); }
+.cartao small, .para-voce { color: var(--apagado); font-size: .8rem; }
+.acordes { display: grid; grid-template-columns: repeat(4, 1fr); }
+.acordes b { font-size: 1.5rem; line-height: 1.2; color: var(--certa); white-space: nowrap; }
+#painel h3 { margin: 12px 0 2px; font-size: .9rem; font-weight: 600; }
+.etapas { display: grid; gap: 4px; align-self: stretch; }
+.etapas button { max-width: none; text-align: left; }
+.etapas .escolhida { color: var(--certa); background: var(--visor); box-shadow: inset 0 1px 4px #000; }
+.pergunta { display: grid; gap: 10px; align-self: stretch; justify-items: start; }
+.pergunta p { margin: 0; }
+.respostas { display: flex; flex-wrap: wrap; gap: 6px; }
+.respostas button:disabled { opacity: .5; }
+.respostas .certa:disabled, .respostas .longe:disabled { opacity: 1; font-weight: 700; }
+
+@media (max-width: 860px) { .aulas { height: auto; } .aulas #painel { min-height: 320px; } }

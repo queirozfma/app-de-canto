@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- connect-src 'none': a página fica proibida de enviar qualquer coisa pela internet. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'self' file: 'unsafe-inline'; style-src 'self' file: 'unsafe-inline'">
+<title>Aulas, App de Canto</title>
+<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="aulas.css">
+<script src="tema.js"></script>
+</head>
+<body class="aulas">
+<header class="topo">
+  <nav><b class="aba">Aulas</b></nav>
+  <div class="visor"><b id="compassoAgora">-</b><h1 id="titulo">Aulas</h1><span id="ficha"></span></div>
+</header>
+
+<div class="barra">
+  <label>Música <select id="musica"></select></label>
+  <label>Instrumento <select id="instrumento"></select></label>
+  <label>Do compasso <input id="de" type="number" min="1" value="1"></label>
+  <label>até <input id="ate" type="number" min="1" value="4"></label>
+  <label>Velocidade <select id="velocidade"></select></label>
+  <label><input id="repetir" type="checkbox" checked> Repetir</label>
+  <label>Volume <input id="volume" type="range" min="0" max="100" value="60"></label>
+</div>
+
+<div id="forma" aria-label="Forma da música: clique numa parte para estudar"></div>
+
+<div class="mesa">
+  <section class="janela rolo">
+    <div class="barraTitulo" role="tablist">
+      <span class="abas"><button role="tab" id="aba-melodia">Melodia</button><button role="tab" id="aba-ritmo">Ritmo</button><button role="tab" id="aba-harmonia">Harmonia</button></span>
+      <span class="legenda" id="legenda"></span>
+    </div>
+    <div id="painel" role="tabpanel"></div>
+  </section>
+  <aside class="janela lateral"><h2 class="barraTitulo" id="tituloLado">Resultado</h2><div id="lado"></div></aside>
+</div>
+
+<div class="barra">
+  <button id="ouvir" class="principal" disabled>Ouvir</button>
+  <button id="gravar" class="gravar" disabled>Tocar junto</button>
+  <button id="teclado" hidden disabled>Bater no espaço</button>
+  <button id="parar" disabled>Parar</button>
+  <span id="faixas" class="faixas"></span>
+  <label>Atraso <input id="atraso" type="range" min="0" max="500" step="5"><output id="atrasoTexto"></output></label>
+  <button id="medir" disabled>Medir</button>
+  <label>Microfone <span id="nivel"><b></b></span></label>
+</div>
+<p id="aviso" role="status">Escolha a música e o instrumento, ouça o trecho e depois toque junto, de fone.</p>
+<p class="estimativa">Acordes, notas, batida e partes são estimativas do programa e podem ter erro. Na dúvida, vale o seu ouvido.</p>
+
+<script src="motor.js"></script>
+<script src="som.js"></script>
+<script src="estudos/lista.js"></script>
+<script src="aulas-notacao.js"></script>
+<script src="aulas-diagnostico.js"></script>
+<script src="aulas-partitura.js"></script>
+<script src="aulas-som.js"></script>
+<script src="aulas-melodia.js"></script>
+<script src="aulas-ritmo.js"></script>
+<script src="aulas-ouvido.js"></script>
+<script src="aulas-harmonia.js"></script>
+<script src="aulas.js"></script>
+</body>
+</html>

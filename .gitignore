@@ -1,0 +1,16 @@
+# Músicas, letras e samples têm dono: ficam só neste PC, nunca no GitHub.
+musicas/
+estudos/
+kits/
+para-preparar/
+*.mp3
+*.mp4
+*.m4a
+*.wav
+*.ogg
+*.flac
+*.mid
+
+# O programa é refeito por ferramentas/fazer-programa.ps1, e "dados" guarda o que é de quem usa.
+programa/
+__pycache__/
