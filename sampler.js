@@ -269,6 +269,7 @@
     teclasPresas.set(e.code, E.banco * 16 + k); E.bater(E.banco * 16 + k);
   }
   addEventListener('keydown', (e) => {
+    if (document.querySelector('dialog[open]')) return; // na janela de projetos as teclas são de quem digita
     if (escrevendo(e)) { if (e.key === 'Enter') e.target.blur(); return; }
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); E.desfazer(); return; }
     if (e.code === 'Space') e.preventDefault(); // espaço é sempre tocar e parar, mesmo com um botão em foco

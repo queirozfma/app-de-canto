@@ -14,6 +14,7 @@
 <header class="topo">
   <nav><a class="aba" href="inicio.html">Início</a><b class="aba">Sampler Maker</b></nav>
   <div class="visor"><h1>Sampler Maker</h1><b id="relogio">1.1</b><span id="aviso" role="status"></span></div>
+  <button id="projetos" title="Guardar e abrir projetos">Projetos</button>
 </header>
 
 <div class="barra comandos">
@@ -76,6 +77,14 @@
   <div id="caixaSeq"><canvas id="seq"></canvas></div>
 </section>
 
+<dialog id="janelaProjetos" class="janela" aria-labelledby="tituloProjetos">
+  <div class="barraTitulo"><h2 id="tituloProjetos">Projetos</h2><button id="fecharProjetos">Fechar</button></div>
+  <form id="formProjeto"><input id="nomeProjeto" type="text" maxlength="60" placeholder="nome do projeto" aria-label="Nome do projeto"><button class="principal">Guardar</button><button id="novoProjeto" type="button">Começar outro</button></form>
+  <p id="avisoProjetos" role="status"></p>
+  <ul id="listaProjetos"></ul>
+  <p class="dica">Fica só neste PC, com os sons junto. O rascunho do que está na tela é guardado sozinho.</p>
+</dialog>
+
 <script src="motor.js"></script>
 <script src="som.js"></script>
 <script src="kits/lista.js"></script>
@@ -86,5 +95,7 @@
 <script src="sampler-onda.js"></script>
 <script src="sampler-grade.js"></script>
 <script src="sampler.js"></script>
+<script src="sampler-guardar.js"></script>
+<script src="sampler-projetos.js"></script>
 </body>
 </html>

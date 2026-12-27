@@ -108,13 +108,31 @@ async function testarKits() {
   teste(`Os ${window.LISTA_KITS.length} kits abrem`, !ruins.length, ruins.join('; '));
 }
 
+async function testarProjetos() {
+  const nomeDoBanco = 'canto-sampler-teste-' + Date.now(), guarda = window.SamplerGuardar.abrirGuarda(nomeDoBanco);
+  const longo = criarTom(440, 1), curto = criarTom(200, 0.2), pads = new Array(64).fill(null);
+  pads[0] = Q.novoPad('0 longo', longo, { ini: 0.1, fim: 0.4, tom: -3, inverter: true, grupo: 5 }); pads[1] = Q.novoPad('1 longo', longo, { modo: 'volta' }); pads[63] = Q.novoPad('curto', curto);
+  const conteudo = { pads, golpes: [{ pad: 1, bruto: 1.013, dur: 0.5, desde: 9 }], corte: { nome: 'l', buffer: longo, ini: 0, fim: 1, marcas: [0, 0.5], tipo: 'iguais', mexido: false }, ajustes: { bpm: '93', grade: 'tercina' } };
+  await guarda.guardar('um', conteudo);
+  const volta = await guarda.abrir('um'), semBuffer = ({ buffer, ...resto }) => JSON.stringify(resto);
+  teste('Projeto volta igual: pads, golpes, corte e ajustes', [0, 1, 63].every((i) => semBuffer(volta.pads[i]) === semBuffer(pads[i])) && volta.pads[2] === null && JSON.stringify(volta.golpes) === '[{"pad":1,"bruto":1.013,"dur":0.5}]' && semBuffer(volta.corte) === semBuffer(conteudo.corte) && volta.ajustes.bpm === '93');
+  teste('Projeto volta com o som exato, uma vez só', volta.pads[0].buffer === volta.corte.buffer && volta.pads[0].buffer.getChannelData(0).every((v, i) => v === longo.getChannelData(0)[i]) && await guarda.contarSons() === 2);
+  await guarda.guardar('dois', { ...volta, pads: [volta.pads[0]], corte: null });
+  teste('Dois projetos dividem o mesmo som', await guarda.contarSons() === 2 && (await guarda.listar()).map((p) => `${p.nome} ${p.cheios}`).sort().join() === 'dois 1,um 3');
+  await guarda.apagar('um');
+  teste('Apagar um projeto só leva os sons que ninguém mais usa', await guarda.contarSons() === 1 && (await guarda.abrir('dois')).pads[0].nome === '0 longo' && await guarda.abrir('um') === null);
+  await guarda.guardar('um', conteudo);
+  teste('Som apagado do banco volta ao guardar de novo', (await guarda.abrir('um')).pads[63].buffer.length === curto.length);
+  indexedDB.deleteDatabase(nomeDoBanco);
+}
+
 function mostrarResultado(r) {
   const li = document.createElement('li');
   li.textContent = `${r.passou ? 'Passou' : 'FALHOU'}: ${r.nome}${r.detalhe ? ' (' + r.detalhe + ')' : ''}`;
   if (!r.passou) li.className = 'falhou';
   document.getElementById('lista').append(li);
 }
-const GRUPOS = { cortes: testarCortes, tempo: testarTempo, modos: testarModos, sequencia: testarSequencia, saidas: testarSaidas, kits: testarKits };
+const GRUPOS = { cortes: testarCortes, tempo: testarTempo, modos: testarModos, sequencia: testarSequencia, saidas: testarSaidas, projetos: testarProjetos, kits: testarKits };
 (async () => {
   try {
     for (const [nome, rodar] of Object.entries(GRUPOS)) if (!location.hash || location.hash === '#' + nome) await rodar();
