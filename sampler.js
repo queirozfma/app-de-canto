@@ -160,7 +160,7 @@
     E.guardar();
     const grupo = $('secalam').checked ? PRIMEIRO_GRUPO_DOS_CORTES + banco : 0, ultimo = base + Math.max(16, pedacos.length);
     for (let i = base; i < Math.min(64, ultimo); i++) E.pads[i] = null; // o banco fica só com estes pedaços
-    pedacos.forEach(([ini, fim], k) => { E.pads[base + k] = Q.novoPad(`${E.corte.nome} ${k + 1}`, E.corte.buffer, { ini, fim, grupo }); });
+    pedacos.forEach(([ini, fim], k) => { E.pads[base + k] = Q.novoPad(`${k + 1} ${E.corte.nome}`, E.corte.buffer, { ini, fim, grupo }); });
     E.escolher(base); E.mostrar();
     const sobra = todos.length - pedacos.length;
     E.avisar(`${pedacos.length} pedaços, do pad ${E.nomeDoPad(base)} ao ${E.nomeDoPad(base + pedacos.length - 1)}.${sobra ? ` Sobraram ${sobra} sem pad.` : ''}`);
