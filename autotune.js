@@ -1,10 +1,10 @@
 // Tela da área Autotune: liga os botões às contas. Som e afinação ficam nos arquivos autotune-*.js.
 'use strict';
 const A = window.Autotune, M = window.Motor, S = window.Som, $ = (id) => document.getElementById(id);
-const DURACAO_MAXIMA = 300; // segundos: mais que isto trava a tela e enche a memória
+const DURACAO_MAXIMA = 180; // segundos: cada camada de 3 minutos ocupa uns 35 MB, e o PC pode ter pouca memória
 const DURACAO_MINIMA = 0.4;
 const CONTROLES = [
-  ['forca', 'Força da afinação'], ['velocidade', 'Velocidade'], ['dobra', 'Dobra grave'], ['harmonia', 'Harmonia'],
+  ['forca', 'Afinação'], ['velocidade', 'Velocidade'], ['dobra', 'Dobra grave'], ['harmonia', 'Harmonia'],
   ['sujeira', 'Sujeira'], ['eco', 'Eco'], ['espaco', 'Espaço'],
 ];
 

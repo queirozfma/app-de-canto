@@ -74,6 +74,8 @@ function testarContas() {
   const forca = [...new Array(50).fill(1), ...new Array(20).fill(0), ...new Array(50).fill(1), ...new Array(50).fill(0), ...new Array(50).fill(1)];
   teste('Pausa de 0,2 s não corta a frase; a de 0,5 s corta', A.acharFrases(forca).length === 2);
   const curva = A.curvaDaSujeira(1);
+  const baixa = new Float32Array(4800).map((_, i) => 0.05 * Math.sin(i / 10)), alta = baixa.map((v) => v * 8);
+  teste('Antes e depois saem com o mesmo volume', Math.abs(A.maiorPico(A.igualarVolume(baixa, [alta, alta])) - 0.4) < 0.02 && A.maiorPico(A.igualarVolume(baixa, [baixa.map((v) => v * 40), alta])) <= A.TETO + 1e-6);
   teste('Sujeira não passa de 1', Math.max(...curva) <= 1 && Math.min(...curva) >= -1);
 }
 

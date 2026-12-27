@@ -58,7 +58,13 @@
     return { ligarSom, tocar, parar, trocarSons, escolher, mudarVolume, posicao, tocando: () => !!tocando, taxa: () => ctx.sampleRate };
   }
 
-  const mediaForte = (x) => { let s = 0, n = 1; for (let i = 0; i < x.length; i++) if (Math.abs(x[i]) > 0.01) { s += x[i] * x[i]; n++; } return Math.sqrt(s / n); };
+  // Volume médio só de onde há voz. O corte segue o pico: com corte fixo, gravação baixa parecia mais alta do que é.
+  function mediaForte(x) {
+    const corte = 0.03 * A.maiorPico(x);
+    let soma = 0, quantas = 0;
+    for (let i = 0; i < x.length; i++) if (Math.abs(x[i]) > corte) { soma += x[i] * x[i]; quantas++; }
+    return Math.sqrt(soma / Math.max(1, quantas));
+  }
   // Deixa a voz original com o mesmo volume da pronta. Sem isto, o mais alto sempre parece melhor.
   function igualarVolume(antes, depois) {
     const pico = A.maiorPico(antes);
