@@ -53,7 +53,7 @@ window.Aulas.Partitura = (() => {
 
   function desenharPausa(g, x, topo, dur) {
     if (dur >= 8) g.append(no('rect', { x: x - 5, y: topo + (dur === 16 ? ESPACO : 2 * ESPACO - 4.5), width: 11, height: 4.5, class: 'pausa' }));
-    else g.append(no('text', { x: x - 4, y: topo + 2 * ESPACO, class: 'pausa sinal' }, PAUSA[dur]));
+    else g.append(no('text', { x: x - 4, y: topo + 2 * ESPACO + (dur === 4 ? 7 : 14), class: 'pausa sinal' }, PAUSA[dur]));
   }
 
   function desenharCabeca(g, x, y, dur, passo, clave) {

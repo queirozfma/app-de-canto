@@ -26,7 +26,9 @@
 .abas button { padding: 6px 16px; border: 0; border-radius: 0; box-shadow: none; background: none; color: var(--apagado); font-weight: 600; }
 .abas button[aria-selected=true] { background: var(--visor); color: var(--certa); }
 .aulas .barraTitulo { align-items: center; }
-#painel { flex: 1; overflow: auto; padding: 8px 10px; background: var(--escura); }
+/* Rolagem sempre reservada: senão ela surge depois do desenho e sobra uma barra embaixo. */
+#painel, #lado { scrollbar-color: var(--linha) transparent; }
+#painel { flex: 1; overflow: hidden scroll; padding: 8px 10px; background: var(--escura); }
 #lado { flex: 1; overflow: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .dica { margin: 0; color: var(--apagado); font-size: .92rem; }
 .ao-vivo { align-self: stretch; display: grid; min-height: 84px; padding: 8px 12px; background: var(--visor); border-radius: 3px; box-shadow: inset 0 2px 6px #000; }

@@ -228,7 +228,7 @@
     const lista = window.LISTA_ESTUDOS || [];
     encher($('instrumento'), Object.entries(N.INSTRUMENTOS).map(([id, i]) => [id, i.nome]), lembrar('instrumento') || 'flauta');
     encher($('velocidade'), VELOCIDADES.map((v) => [v, Math.round(v * 100) + '%']), 1);
-    encher($('musica'), lista.map((m) => [m.id, m.nome]), lembrar('musica'));
+    encher($('musica'), lista.map((m) => [m.id, m.nome]), lembrar('musica') || 'estudo-exemplo'); // na primeira vez abre a música leve, de acordes conhecidos
     montarFaixas();
     mostrarAtraso();
     if (ABAS[lembrar('aba')]) estado.aba = lembrar('aba');

@@ -36,9 +36,13 @@ window.Aulas.Som = (() => {
   /** Junta as quatro faixas num som de quatro canais. Assim, ao mudar a velocidade, todas andam exatamente juntas.
    * @param {Record<string, string>} sons Ogg em base64, por faixa @returns {Promise<AudioBuffer>} */
   async function abrirFaixas(sons) {
-    const leitor = new OfflineAudioContext(1, 1, TAXA), abertas = await Promise.all(FAIXAS.map((f) => leitor.decodeAudioData(bytesDe(sons[f]))));
-    const junto = new AudioBuffer({ numberOfChannels: 4, length: Math.max(...abertas.map((b) => b.length)), sampleRate: TAXA });
-    abertas.forEach((b, i) => junto.copyToChannel(b.getChannelData(0), i));
+    const leitor = new OfflineAudioContext(1, 1, TAXA);
+    let junto = null;
+    for (const [i, faixa] of FAIXAS.entries()) { // uma por vez: abrir as quatro juntas dobraria a memória usada
+      const aberta = await leitor.decodeAudioData(bytesDe(sons[faixa]));
+      junto = junto || new AudioBuffer({ numberOfChannels: 4, length: aberta.length, sampleRate: TAXA });
+      junto.copyToChannel(aberta.getChannelData(0).subarray(0, junto.length), i);
+    }
     return junto;
   }
 
