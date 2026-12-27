@@ -12,7 +12,7 @@ Pedido de Felipe em 27/12/2026: o app é um só, com um botão para cada área. 
 
 ## Regras
 
-- Todas trabalham na mesma pasta, com git, na `main`. Cada uma só muda os arquivos da sua linha e faz commit só deles, pelo nome (`git add arquivo`, nunca `git add -A`). Não trocar de branch nem desfazer commit de outra. Não enviar ao GitHub: isso é da conversa principal, com o ok de Felipe.
+- Todas trabalham na mesma pasta, com git, na `main`. Cada uma só muda os arquivos da sua linha e faz commit só deles, pelo nome (`git add arquivo`, nunca `git add -A`). Não trocar de branch nem desfazer commit de outra. O envio ao GitHub (`queirozfma/app-de-canto`, privado) é só da conversa principal, depois de conferir. Não mudar o repositório para público nem convidar ninguém sem Felipe pedir.
 - Músicas, letras, kits e samples ficam fora do git (`.gitignore`).
 - O PC tem 8 GB de memória: um navegador de teste por vez em cada conversa, e nada pesado (separação de voz) junto com testes.
 - Precisou de algo num arquivo de outra: pedir com `SendMessage`, dizendo o que falta e por quê. Função nova só da sua área fica no seu próprio arquivo.
