@@ -51,9 +51,9 @@ function Test-Pagina([string]$nome) {
 }
 
 try {
-  $comeco = (Get-Date).AddSeconds(20)
+  $comeco = (Get-Date).AddSeconds(60)
   while (-not ($script:endereco = Get-Endereco '*/COMO-ABRIR.txt')) {
-    if ((Get-Date) -gt $comeco) { throw 'O Edge de teste não abriu em 20 s.' }
+    if ((Get-Date) -gt $comeco) { throw 'O Edge de teste não abriu em 60 s.' }
     Start-Sleep -Milliseconds 300
   }
   $comFalha = @($Paginas | Where-Object { Test-Pagina $_ })

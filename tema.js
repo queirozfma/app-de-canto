@@ -5,7 +5,7 @@ window.Tema = (() => {
   const AREAS = [
     { id: 'karaoke', nome: 'Karaokê', pagina: 'app-de-canto.html', pronta: true, texto: 'Cante e veja na hora se está no tom.' },
     { id: 'aulas', nome: 'Aulas', pagina: 'aulas.html', pronta: true, texto: 'Melodia, ritmo e harmonia para estudar com o seu instrumento.' },
-    { id: 'sampler', nome: 'Sampler Maker', pagina: 'sampler.html', pronta: false, texto: 'Corte um som, espalhe nos pads e toque.' },
+    { id: 'sampler', nome: 'Sampler Maker', pagina: 'sampler.html', pronta: true, texto: 'Corte um som, espalhe nos pads e toque.' },
     { id: 'autotune', nome: 'Autotune', pagina: 'autotune.html', pronta: false, texto: 'Grave a voz e jogue um efeito doidão por cima.' },
     { id: 'estudio', nome: 'Estúdio', pagina: 'estudio.html', pronta: true, texto: 'A voz vira instrumento, a boca vira bateria. Monte a batida com os seus samples.' },
   ];
