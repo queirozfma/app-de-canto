@@ -8,6 +8,9 @@ $whisper = "$fer\whisper\programa\Release\whisper-cli.exe"
 $modelo = "$fer\whisper\modelo\ggml-large-v3-turbo-q5_0.bin"
 $env:TORCH_HOME = "$fer\separador\modelos"
 $env:HF_HOME = "$fer\separador\modelos\hf"
+# Os arquivos de trabalho (uns 250 MB por música) ficam no D, porque o C tem pouco espaço.
+$env:TEMP = $env:TMP = "$fer\separador\temp"
+New-Item -ItemType Directory -Force $env:TEMP | Out-Null
 $entrada = "$app\para-preparar"
 $musicas = "$app\musicas"
 # A tela de estudo é um extra da área Aulas: se ela falhar, a música continua pronta para o karaokê.
@@ -18,6 +21,34 @@ function Add-Estudo([string]$Faixas, [string]$Id, [string]$Nome) {
   if ($LASTEXITCODE) { "   a tela de estudo não deu certo, mas a música está pronta para o karaokê. O erro está em $registro"; return }
   Remove-Item -LiteralPath $registro -Force -Confirm:$false -ErrorAction SilentlyContinue
   $linhas | Select-Object -First 1 | ForEach-Object { "   $_" }
+}
+# Separa a música em voz, bateria, baixo e resto. Usa a placa de vídeo, com trava de temperatura; se não der, usa o processador.
+# Para não usar a placa: $env:CANTO_SEM_PLACA = '1' antes de rodar.
+$pyPlaca = "$fer\separador\python-placa\Scripts\python.exe"
+$limite = 80 # graus. A placa só começa a se proteger sozinha aos 83
+function Get-Calor {
+  $x = 0
+  if ([int]::TryParse("$(nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader,nounits 2>$null | Select-Object -First 1)".Trim(), [ref]$x)) { $x } else { 999 } # sem leitura, trata como quente
+}
+function Split-Musica([string]$Pasta) {
+  if (-not $env:CANTO_SEM_PLACA -and (Test-Path -LiteralPath $pyPlaca) -and (Get-Command nvidia-smi -ErrorAction SilentlyContinue)) {
+    for ($i = 0; $i -lt 30 -and (Get-Calor) -gt 60; $i++) { Start-Sleep 3 } # esfria antes de começar outra
+    $quente = Get-Calor; $parou = $quente -gt 60; $inicio = Get-Date
+    if (-not $parou) {
+      $p = Start-Process $pyPlaca -ArgumentList "-I -m demucs -n htdemucs -d cuda -o `"$Pasta`" `"$Pasta\musica.wav`"" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Pasta\placa.log" -RedirectStandardError "$Pasta\placa-erro.log"
+      $null = $p.Handle # sem isto o PowerShell perde o código de saída
+      try {
+        while (-not $p.WaitForExit(1500)) {
+          $c = Get-Calor; $quente = [Math]::Max($quente, $c)
+          if ($c -ge $limite) { $parou = $true; break }
+        }
+      } finally { if (-not $p.HasExited) { taskkill /PID $p.Id /T /F *> $null } }
+      if (-not $parou -and $p.ExitCode -eq 0 -and (Test-Path "$Pasta\htdemucs\musica\vocals.wav")) { "   separada na placa de vídeo em $([int]((Get-Date) - $inicio).TotalSeconds) s, no máximo a $quente °C"; return }
+    }
+    if ($parou) { "   a placa passou do limite de temperatura ($quente °C): continuo no processador" } else { "   a placa não deu conta (ver $Pasta\placa-erro.log): continuo no processador" }
+  }
+  & $py -I -m demucs -n htdemucs --overlap 0.1 -o $Pasta "$Pasta\musica.wav" *> "$Pasta\demucs.log"
+  if ($LASTEXITCODE) { throw "a separação falhou, ver $Pasta\demucs.log" }
 }
 New-Item -ItemType Directory -Force "$entrada\solo" | Out-Null
 $arquivos = @(Get-ChildItem -LiteralPath $entrada, "$entrada\solo" -File | Where-Object { $_.Extension -match '^\.(mp3|mp4|m4a|wav|webm|flac|ogg|opus)$' })
@@ -49,9 +80,8 @@ foreach ($a in $arquivos) {
     ffmpeg -v error -y -i $a.FullName -vn -ar 44100 -ac 2 "$t\musica.wav"
     if ($LASTEXITCODE) { throw 'não consegui ler o áudio' }
     if ($a.Directory.Name -eq 'solo') {
-      '   separando os instrumentos (leva mais ou menos o tempo da música)...'
-      & $py -I -m demucs -n htdemucs -o $t "$t\musica.wav" *> "$t\demucs.log"
-      if ($LASTEXITCODE) { throw "a separação falhou, ver $t\demucs.log" }
+      '   separando os instrumentos...'
+      Split-Musica $t
       $s = "$t\htdemucs\musica"
       ffmpeg -v error -y -i "$s\other.wav" -ac 1 -ar 22050 -c:a pcm_s16le "$t\solo22.wav"
       ffmpeg -v error -y -i "$s\other.wav" -ac 1 -c:a libmp3lame -b:a 96k "$t\guia.mp3"
@@ -67,9 +97,8 @@ foreach ($a in $arquivos) {
       Remove-Item -LiteralPath $t -Recurse -Force -Confirm:$false
       continue
     }
-    '   separando a voz e os instrumentos (leva mais ou menos o tempo da música)...'
-    & $py -I -m demucs -n htdemucs -o $t "$t\musica.wav" *> "$t\demucs.log"
-    if ($LASTEXITCODE) { throw "a separação falhou, ver $t\demucs.log" }
+    '   separando a voz e os instrumentos...'
+    Split-Musica $t
     $s = "$t\htdemucs\musica"
     ffmpeg -v error -y -i "$s\vocals.wav" -ar 22050 -c:a pcm_s16le "$t\voz22.wav"
     ffmpeg -v error -y -i "$s\vocals.wav" -ac 1 -ar 16000 -c:a pcm_s16le "$t\voz16.wav"

@@ -12,6 +12,16 @@ O app passou a ter uma tela inicial com um botão por área. Quem cuida de cada 
 - **VSTs:** não rodam dentro do app, porque são plugins do Windows que precisam de um programa como o FL Studio. O caminho é baixar o MIDI e abrir no FL.
 - **Direitos:** `kits/`, `musicas/` e `estudos/` não saem do PC. Antes de um lançamento, conferir a licença de cada pacote de samples.
 - **Revisão:** 12 erros achados e corrigidos, entre eles o editor que travava ao salvar durante a escuta e o microfone que ficava ligado sem botão de parar.
+## Velocidade: ideias guardadas em 28/12/2026
+
+A separação da voz passou para a placa de vídeo, com trava em 80 °C: de 4 a 6 minutos por música para 40 a 100 segundos, com máximo de 59 °C nas primeiras cinco. Ainda não feitas, só apontadas:
+
+1. **Várias músicas numa abertura só do separador.** Numa música de 100 s, uns 56 s foram abrindo o programa e 27 s separando (medido uma vez).
+2. **Whisper abre duas vezes por música,** para o idioma e para a letra. A primeira levou uns 14 s (medido uma vez).
+3. **Karaokê: soltar da memória a música já aberta** (`karaoke-musica.js`). O arquivo dela, de 3,6 a 14 MB, fica guardado a cada troca. As Aulas já soltam. Pode ajudar no travamento, mas isso não foi medido.
+
+Para revisar, chamar o agente `revisor-akita`, que só relata.
+
 ## Novidades de 27/12/2026, pedidas por quem toca flauta e pife
 - **Grade fixa, igual piano roll:** os nomes das notas ficam parados à esquerda durante a música inteira. Nota fora da faixa de 30 aparece dobrada na oitava, com uma seta.
 - **Corrigir notas:** editor na mesma grade, frase por frase. Arrastar, esticar, criar, dividir, apagar, desfazer, ouvir com a voz original, salvar e voltar ao automático. As correções ficam no app deste PC, não no arquivo da música.
