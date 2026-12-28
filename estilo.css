@@ -99,9 +99,10 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #fracos button { margin: 0 4px 4px 0; padding: 3px 8px; font-size: .85rem; }
 .letra { text-align: center; padding: 6px 12px; height: 70px; overflow: hidden; background: var(--visor); }
 #verso { font-size: 1.5rem; line-height: 1.25; font-weight: 600; color: var(--apagado); }
+#verso.longo { font-size: 1.2rem; }
 #verso .foi { color: var(--texto); }
 #verso .agora { color: var(--certa); text-shadow: 0 0 14px color-mix(in srgb, var(--certa) 55%, transparent); }
-#proximo { color: var(--apagado); font-size: .9rem; }
+#proximo { color: var(--apagado); font-size: 1.2rem; line-height: 1.25; }
 
 /* Grupos de controles */
 .rack { display: flex; flex-wrap: wrap; gap: 6px; }

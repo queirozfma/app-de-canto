@@ -214,6 +214,7 @@ function mostrarLetra(t) {
     s.className = t >= n.fim ? 'foi' : t >= n.inicio ? 'agora' : '';
     return s;
   }));
+  $('verso').classList.toggle('longo', $('verso').textContent.length > 64); // em duas linhas, esconderia o próximo verso
   const prox = melodia.frases[i + 1];
   $('proximo').textContent = prox ? prox.notas.map((n) => n.silaba).join('') : '';
 }
