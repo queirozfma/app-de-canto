@@ -2,6 +2,7 @@
 
 Uso: python empacotar.py pasta_musicas id "Nome" instrumental.mp3 guia.mp3 notas.txt
      python empacotar.py pasta_musicas        (só refaz a lista)
+Ponha - no lugar de guia.mp3 ou notas.txt quando a música não tiver.
 """
 import base64
 import json
@@ -13,7 +14,11 @@ pasta = pathlib.Path(sys.argv[1])
 if len(sys.argv) > 2:
     id_, nome, som, voz, notas = sys.argv[2:7]
     b64 = lambda p: base64.b64encode(pathlib.Path(p).read_bytes()).decode()
-    dados = {"nome": nome, "notas": pathlib.Path(notas).read_text(encoding="utf-8"), "voz": b64(voz), "som": b64(som)}
+    dados = {"nome": nome, "som": b64(som)}
+    if notas != "-":
+        dados["notas"] = pathlib.Path(notas).read_text(encoding="utf-8")
+    if voz != "-":
+        dados["voz"] = b64(voz)
     (pasta / f"{id_}.js").write_text(
         f"(window.MUSICAS=window.MUSICAS||{{}})[{json.dumps(id_)}]={json.dumps(dados, ensure_ascii=False)};", encoding="utf-8")
 

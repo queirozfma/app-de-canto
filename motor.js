@@ -306,9 +306,11 @@
   const pontosPossiveis = (melodia) => Math.round(10 * melodia.notas.reduce((s, n) => s + (n.semTom ? 0 : n.fim - n.inicio), 0));
   const pontosDe = (p) => Math.round(p.dentro * 10);
   const acertoDe = (p) => (p.valendo > 0 ? Math.round(100 * p.dentro / p.valendo) : 0);
+  // Só com a letra não há nota para comparar: o app mostra o verso na hora certa e não dá pontos.
+  const soLetra = (melodia) => !melodia.livre && !melodia.notas.some((n) => !n.semTom);
 
   raiz.Motor = {
-    TOCADORES, fazerUltraStar, melhorTom, fft, escolherEscala, detectarEscala, compararEscala, criarPlacar, somarPontos, pontosPossiveis, pontosDe, acertoDe,
+    TOCADORES, fazerUltraStar, melhorTom, fft, escolherEscala, detectarEscala, compararEscala, criarPlacar, somarPontos, soLetra, pontosPossiveis, pontosDe, acertoDe,
     lerUltraStar, lerTexto, melodiaLivre, fraseEm, afinacao,
     NOMES, nomeNota, resto12, hzParaMidi, midiParaHz, volume, detectarNota, comparar,
     mediana, calcularAtraso, montarMelodia, melodiaTeste, notaEm,

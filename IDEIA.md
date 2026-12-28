@@ -26,6 +26,7 @@ O app passou a ter uma tela inicial com um botão por área. Quem cuida de cada 
 - **Cantar livre:** Felipe canta qualquer coisa e o app mostra a nota. Verde: bem na nota. Laranja: um pouco alto ou baixo.
 - **Abrir música:** aceita o `.txt` do UltraStar junto com o áudio. Só o áudio também toca, mas mostra apenas a nota da voz. Só o `.txt` toca a melodia com som de teste.
 - **Notas:** controle para acertar as notas com a gravação, quando ficam adiantadas ou atrasadas.
+- **Só letra:** vídeo de karaokê, sem a voz de quem canta, entra com a letra na hora certa e sem notas nem pontos. A letra é lida da tela pelo Windows, e o tempo vem da cor que pinta as palavras ou da hora em que o verso some. Instrumental sem letra na tela entra no modo livre.
 - **Beat Triton:** o vídeo que Felipe baixou no desktop virou um botão. É um beat instrumental, sem voz e sem letra, então não há melodia de cantor para extrair.
 - **Pontuação:** 10 pontos por segundo dentro da nota, com placar por nome. Rodada de 1 minuto ou música toda. O placar some ao trocar de música ou fechar a página.
 - **Música sem arquivo de notas:** o app estima pelo som a escala que combina e dá ponto para as notas dela. No Triton deu Lá# menor (Si bemol menor), igual nos três terços do beat. É estimativa, não a melodia de uma música.

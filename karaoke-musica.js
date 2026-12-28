@@ -2,11 +2,12 @@
 'use strict';
 
 // ---------- Abrir música do PC ----------
+const { soLetra } = M;
 function usar(nova) { melodia = nova; letraMostrada = ''; }
 function escolher(nova, som, titulo, voz = null, id = null) {
   audio = som;
   musicaId = id;
-  $('editar').hidden = nova.livre || !som || !id;
+  $('editar').hidden = nova.livre || soLetra(nova) || !som || !id;
   vozGuia = voz;
   $('rotuloGuia').hidden = !voz;
   escolhida = nova;
@@ -65,7 +66,7 @@ async function abrirPronta(id) {
     const escala = notas ? null : escalaDoAudio(buffer);
     $('rodada').value = '60';
     escolher(notas || { ...M.melodiaLivre(buffer.duration), escala }, buffer, m.nome, voz, id);
-    avisar(notas ? 'Música pronta' + (corrigida ? ', com as suas correções' : '') + '. Clique em Cantar.' : textoEscala(escala) + ' Clique em Cantar.');
+    avisar(notas && soLetra(notas) ? 'Letra pronta, sem notas nem pontos. Clique em Cantar.' : notas ? 'Música pronta' + (corrigida ? ', com as suas correções' : '') + '. Clique em Cantar.' : textoEscala(escala) + ' Clique em Cantar.');
   } catch (e) { avisar('Não deu para abrir: ' + e.message, true); }
   travar(false);
 }
@@ -86,7 +87,7 @@ function mostrarResultados() {
   }));
 }
 function mostrarPontos() {
-  $('pontos').hidden = !$('pontuar').checked || (melodia.livre && !melodia.escala);
+  $('pontos').hidden = !$('pontuar').checked || soLetra(melodia) || (melodia.livre && !melodia.escala);
   $('pontos').querySelector('b').textContent = M.pontosDe(placar);
   const tr = sessao && sessao.treino;
   if (tr) $('pontos').querySelector('b').textContent = M.acertoDe(placar) + '%';
@@ -162,6 +163,6 @@ function quadro(tTela, tVoz, amostras, taxa) {
   if (!sessao.treino && Math.min(tTela, tVoz) > melodia.fim + (audio ? 1.5 : 0.3)) {
     const canto = sessao.canto;
     encerrar();
-    avisar(canto && $('pontuar').checked ? 'Fim: ' + M.pontosDe(placar) + (melodia.livre ? '' : ' de ' + M.pontosPossiveis(melodia)) + ' pontos. Troque o nome em Quem canta e passe a vez.' : 'Fim. Clique em Cantar para tentar de novo.');
+    avisar(canto && $('pontuar').checked && !soLetra(melodia) ? 'Fim: ' + M.pontosDe(placar) + (melodia.livre ? '' : ' de ' + M.pontosPossiveis(melodia)) + ' pontos. Troque o nome em Quem canta e passe a vez.' : 'Fim. Clique em Cantar para tentar de novo.');
   }
 }

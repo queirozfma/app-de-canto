@@ -103,6 +103,7 @@ const rp = (c) => M.lerUltraStar('#BPM:300\n' + c + 'R 0 10 0 a\nF 10 10 0 b\nE'
 teste('Rap só cobra nota quando o arquivo avisa', rp('').notas[0].semTom && !rp('#RAPCOMNOTA:1\n').notas[0].semTom && rp('#RAPCOMNOTA:1\n').notas[1].semTom, '');
 teste('Rap aceita 1 semitom de folga; canto não', M.comparar(60.9, 60, 1).estado === 'certo' && M.comparar(60.9, 60).estado === 'perto', '');
 teste('Pontos possíveis contam só o que vale', M.pontosPossiveis(rp('#RAPCOMNOTA:1\n')) === 5, '');
+teste('Música só com letra não dá pontos', M.soLetra(rp('')) && !M.soLetra(us) && !M.soLetra(M.melodiaLivre(10)), '');
 const rel = M.lerUltraStar('#BPM:300\n#RELATIVE:YES\n: 0 4 0 a\n- 10 20\n: 0 4 0 b\nE');
 teste('UltraStar: tempo relativo', Math.abs(rel.notas[1].inicio - 1) < 1e-9, '');
 const duo = M.lerUltraStar('#BPM:300\nP1\n: 0 4 0 a\nP2\n: 0 4 5 b\nE');

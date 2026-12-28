@@ -76,6 +76,7 @@ async function cantar(livre, afinador = false) {
     : livre ? 'Cante o que quiser. O app mostra a nota da sua voz.'
     : c.treino ? 'O trecho repete até você clicar em Parar.'
       : melodia.livre ? melodia.escala ? 'As notas com borda colorida combinam com a música. Use fone, senão o microfone ouve a música.' : 'A música toca e aparece só a nota da sua voz.'
+        : soLetra(melodia) ? 'Cante junto com a letra. Use fone, senão o microfone ouve a música.'
         : 'Cante junto com a melodia. Pode ser uma oitava acima ou abaixo.');
   comecar(s, () => {
     const passou = s.ctx.currentTime - zero, meiaJanela = s.amostras.length / s.ctx.sampleRate / 2;
