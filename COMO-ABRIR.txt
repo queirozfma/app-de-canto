@@ -2,6 +2,8 @@
 2. Para cantar: entre em Karaokê, escolha em "Músicas prontas", coloque o fone e clique em "Cantar".
 3. Para pôr músicas novas: copie os arquivos para a pasta para-preparar, dê dois cliques em PREPARAR-MUSICAS.bat, espere e aperte F5 no app. Música instrumental vai em para-preparar\solo, e a melodia sai do instrumento solista.
 4. Voz fora do tempo: "Medir atraso". Notas fora do tempo da música: mexa em "Notas".
+   Barra de espaço ou "Pausar" para a música e continua de onde parou.
+   Música sem letra: abra a música, clique em "Pôr letra", cole o texto, clique em "Marcar o tempo" e aperte espaço no começo de cada verso. Depois "Salvar letra". Fica guardada só neste PC.
 5. Nota errada na melodia: abra a música, clique em "Corrigir notas", arraste a nota e clique em "Salvar correções". Vale só onde foi salva: o programa e o navegador guardam separado.
 6. Para tocar em vez de cantar: escolha o instrumento em "Quem faz a melodia". "Achar o tom mais fácil" muda o tom da música para o instrumento, e "Afinador" mostra a nota e os cents.
 7. Para criar: entre em Estúdio. Cante e a voz vira instrumento. Faça a batida com a boca, ou escolha "batida com a boca", um kit e "Montar batida clicando". Baixe o MIDI antes de fechar, porque as camadas não ficam salvas.

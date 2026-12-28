@@ -307,10 +307,25 @@
   const pontosDe = (p) => Math.round(p.dentro * 10);
   const acertoDe = (p) => (p.valendo > 0 ? Math.round(100 * p.dentro / p.valendo) : 0);
   // Só com a letra não há nota para comparar: o app mostra o verso na hora certa e não dá pontos.
+  // Texto colado vira versos: sem linhas vazias nem marcações como [Refrão].
+  const lerVersos = (texto) => texto.split(/\r\n|\n|\r/).map((v) => v.replace(/[~\s\u200b\ufeff]+/g, ' ').trim()).filter((v) => v && !/^\[[^\]]*\]$/.test(v));
+  // Monta a letra a partir do começo de cada verso. Dentro do verso, o tempo das palavras é estimado pelo tamanho delas.
+  function montarLetra(versos, tempos, duracao) {
+    const n = Math.min(versos.length, tempos.length), peso = (p) => p.length + 1, pesos = versos.map((v) => v.split(' ').reduce((s, p) => s + peso(p), 0));
+    const ritmos = tempos.slice(1, n).map((t, i) => (t - tempos[i]) / pesos[i]).sort((a, b) => a - b), ritmo = Math.min(0.25, ritmos[(ritmos.length - 1) >> 1] || 0.08);
+    const frases = versos.slice(0, n).map((v, i) => {
+      const inicio = tempos[i], teto = i + 1 < n ? tempos[i + 1] - 0.03 : Math.max(duracao, inicio + 0.2);
+      const fim = Math.min(teto, inicio + Math.max(0.8, pesos[i] * ritmo * 1.1)); // antes de uma pausa longa, o verso acaba no ritmo dos outros
+      let t = inicio;
+      const notas = v.split(' ').map((p) => { const a = t; t += (fim - inicio) * peso(p) / pesos[i]; return { tipo: 'F', midi: 60, inicio: a, fim: t, silaba: p + ' ', semTom: true, folga: 0.5 }; });
+      return { inicio, fim, notas };
+    });
+    return { frases, notas: frases.flatMap((f) => f.notas), fim: frases.length ? frases[n - 1].fim : 0 };
+  }
   const soLetra = (melodia) => !melodia.livre && !melodia.notas.some((n) => !n.semTom);
 
   raiz.Motor = {
-    TOCADORES, fazerUltraStar, melhorTom, fft, escolherEscala, detectarEscala, compararEscala, criarPlacar, somarPontos, soLetra, pontosPossiveis, pontosDe, acertoDe,
+    TOCADORES, fazerUltraStar, melhorTom, fft, escolherEscala, detectarEscala, compararEscala, criarPlacar, somarPontos, soLetra, lerVersos, montarLetra, pontosPossiveis, pontosDe, acertoDe,
     lerUltraStar, lerTexto, melodiaLivre, fraseEm, afinacao,
     NOMES, nomeNota, resto12, hzParaMidi, midiParaHz, volume, detectarNota, comparar,
     mediana, calcularAtraso, montarMelodia, melodiaTeste, notaEm,

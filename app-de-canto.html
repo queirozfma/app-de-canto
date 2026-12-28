@@ -14,6 +14,7 @@
   <nav><b class="aba">Karaokê</b><a class="aba" href="estudio.html">Estúdio</a></nav>
   <div class="transporte">
     <button id="cantar" class="principal">Cantar</button>
+    <button id="pausar" disabled title="Barra de espaço">Pausar</button>
     <button id="parar" disabled>Parar</button>
     <button id="livre">Cantar livre</button>
   </div>
@@ -49,6 +50,7 @@
     <label>Volume <input id="volume" type="range" min="0" max="100" value="35"></label>
     <label id="rotuloAjuste" hidden>Notas <input id="ajuste" type="range" min="-3000" max="3000" step="50" value="0"><output id="ajusteTexto">no tempo</output></label>
     <button id="editar" hidden>Corrigir notas</button>
+    <button id="porLetra" hidden>Pôr letra</button>
   </section>
   <section class="grupo"><h2>Quem faz a melodia</h2>
     <select id="tocador" aria-label="Quem faz a melodia"></select>
@@ -87,6 +89,12 @@
   <span id="edNota"></span>
   <button id="edSalvar" class="principal">Salvar correções</button><button id="edVoltar">Voltar ao automático</button><button id="edBaixar">Baixar notas (.txt)</button><button id="edSair">Sair do editor</button>
 </div>
+<div id="letrar">
+  <textarea id="ltTexto" rows="7" spellcheck="false" aria-label="Letra da música, um verso por linha" placeholder="Cole a letra aqui, um verso por linha."></textarea>
+  <button id="ltTocar" class="principal">Marcar o tempo</button><button id="ltVerso">Verso começou (espaço)</button><button id="ltPausar">Pausar</button>
+  <button id="ltVoltar">Desfazer último verso</button><button id="ltZerar">Apagar os tempos</button><b id="ltOnde"></b>
+  <button id="ltSalvar" class="principal">Salvar letra</button><button id="ltTirar" hidden>Tirar a letra</button><button id="ltSair">Sair</button>
+</div>
 <p id="aviso" role="status">Coloque o fone e clique em Cantar. Sua voz é analisada aqui no PC e não é enviada. Só guarda se você marcar.</p>
 
 <script src="motor.js"></script>
@@ -98,6 +106,7 @@
 <script src="karaoke-musica.js"></script>
 <script src="karaoke-desenho.js"></script>
 <script src="editor.js"></script>
+<script src="karaoke-letra.js"></script>
 <script src="karaoke-botoes.js"></script>
 </body>
 </html>

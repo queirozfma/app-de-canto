@@ -17,6 +17,7 @@ const fonte = (px, peso = 600) => `${peso} ${px}px Bahnschrift, "Segoe UI", sans
 
 let ultimoDesenho = [-1, null];
 function desenhar(t, voz) {
+  if (letrando) return; // a tela mostra os versos a marcar
   ultimoDesenho = [t, voz];
   $('relogio').textContent = relogio(Math.max(0, t));
   desenharCirculo(t, voz);

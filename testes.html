@@ -103,6 +103,14 @@ const rp = (c) => M.lerUltraStar('#BPM:300\n' + c + 'R 0 10 0 a\nF 10 10 0 b\nE'
 teste('Rap só cobra nota quando o arquivo avisa', rp('').notas[0].semTom && !rp('#RAPCOMNOTA:1\n').notas[0].semTom && rp('#RAPCOMNOTA:1\n').notas[1].semTom, '');
 teste('Rap aceita 1 semitom de folga; canto não', M.comparar(60.9, 60, 1).estado === 'certo' && M.comparar(60.9, 60).estado === 'perto', '');
 teste('Pontos possíveis contam só o que vale', M.pontosPossiveis(rp('#RAPCOMNOTA:1\n')) === 5, '');
+{
+  const v = M.lerVersos('[Refrão]\n um  dois três \r\n\nquatro cinco\nseis'), l = M.montarLetra(v, [1, 3, 20], 40), volta = M.lerUltraStar(M.fazerUltraStar(l));
+  teste('Letra colada vira versos limpos', v.join('|') === 'um dois três|quatro cinco|seis', v.join('|'));
+  teste('Letra: cada verso começa onde foi marcado', volta.frases.map((f) => f.inicio.toFixed(2)).join() === '1.00,3.00,20.00', '');
+  teste('Letra: as palavras seguem em ordem e não passam do verso', l.frases.every((f, i) => f.notas.every((n, k) => n.fim > n.inicio && (!k || n.inicio >= f.notas[k - 1].fim - 1e-9)) && (i === 2 || f.fim < l.frases[i + 1].inicio)), '');
+  teste('Letra: antes de uma pausa longa o verso não se arrasta', l.frases[1].fim < 8, l.frases[1].fim.toFixed(2));
+  teste('Letra: guardar e abrir mantém o texto e fica sem notas', M.soLetra(volta) && volta.frases.map((f) => f.notas.map((n) => n.silaba).join('').trim()).join('|') === v.join('|'), '');
+}
 teste('Música só com letra não dá pontos', M.soLetra(rp('')) && !M.soLetra(us) && !M.soLetra(M.melodiaLivre(10)), '');
 const rel = M.lerUltraStar('#BPM:300\n#RELATIVE:YES\n: 0 4 0 a\n- 10 20\n: 0 4 0 b\nE');
 teste('UltraStar: tempo relativo', Math.abs(rel.notas[1].inicio - 1) < 1e-9, '');

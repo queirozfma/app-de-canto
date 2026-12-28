@@ -255,5 +255,5 @@ $('edSalvar').onclick = salvarEdicao;
 $('edVoltar').onclick = voltarAoAutomatico;
 $('edBaixar').onclick = () => { aplicarEdicao(); S.baixar(new TextEncoder().encode(M.fazerUltraStar(melodia)), (musicaId || 'musica').replace(/[^a-z0-9-]+/gi, '-') + '.txt', 'text/plain'); };
 $('edSair').onclick = () => { if (!edicao.mudou || confirm('Sair sem salvar as correções?')) { sairDaEdicao(); avisar('Clique em Cantar.'); } };
-window.temPendente = () => !!(edicao && edicao.mudou); // o programa do Windows pergunta isto antes de fechar
+window.temPendente = () => !!((edicao && edicao.mudou) || (letrando && letrando.mudou)); // o programa do Windows pergunta isto antes de fechar
 addEventListener('beforeunload', (e) => { if (window.temPendente()) e.preventDefault(); });

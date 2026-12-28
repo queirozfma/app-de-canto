@@ -11,6 +11,7 @@ let resultados = [];           // placar da música aberta
 let vozGuia = null;           // voz original separada, para ajudar a cantar
 let audio = null;             // música aberta do PC, já decodificada
 let edicao = null;            // editor de notas aberto (editor.js): { frases, i, sel, historia, mudou, janela, grade }
+let letrando = null;          // pondo letra (karaoke-letra.js): { texto, versos, tempos, mudou }
 let musicaId = null;          // nome usado para guardar as correções de notas
 const CORES = window.Tema.cores;
 const COR_ESTADO = { get certo() { return CORES.voz; }, get perto() { return CORES.perto; }, get longe() { return CORES.longe; } };
@@ -39,8 +40,10 @@ function mostrarAtraso() {
 }
 function avisar(texto, erro) { $('aviso').textContent = texto; $('aviso').className = erro ? 'erro' : ''; }
 function travar(rodando) {
-  for (const id of ['cantar', 'livre', 'abrir', 'prontas', 'quem', 'rodada', 'voltar', 'medir', 'demo', 'tipoDemo', 'tom', 'vel', 'treino', 'de', 'ate', 'guardar', 'replay', 'salvar', 'tocador', 'tomPife', 'acharTom', 'afinador', 'editar']) $(id).disabled = rodando;
+  for (const id of ['cantar', 'livre', 'abrir', 'prontas', 'quem', 'rodada', 'voltar', 'medir', 'demo', 'tipoDemo', 'tom', 'vel', 'treino', 'de', 'ate', 'guardar', 'replay', 'salvar', 'tocador', 'tomPife', 'acharTom', 'afinador', 'editar', 'porLetra']) $(id).disabled = rodando;
   $('parar').disabled = !rodando;
+  $('pausar').disabled = true; // comecar() libera, quando a sessão tem som para congelar
+  $('pausar').textContent = $('ltPausar').textContent = 'Pausar';
 }
 
 // ---------- Microfone e som ----------
@@ -117,15 +120,30 @@ function encerrar() {
   travar(false);
 }
 
+// Congela o relógio do som: música, voz, pontos e gravação param e voltam juntos. O microfone fica mudo na pausa.
+let avisoAntes = '';
+function pausar() {
+  const s = sessao;
+  if (!s || !s.ctx || s.semPausa) return;
+  s.pausada = !s.pausada;
+  if (s.fluxo) s.fluxo.getTracks().forEach((f) => { f.enabled = !s.pausada; });
+  if (s.pausada) { s.ctx.suspend(); avisoAntes = $('aviso').textContent; } else s.ctx.resume();
+  $('nivel').firstElementChild.style.width = '0';
+  $('pausar').textContent = $('ltPausar').textContent = s.pausada ? 'Continuar' : 'Pausar';
+  avisar(s.pausada ? 'Pausado. Aperte espaço ou clique em Continuar.' : avisoAntes);
+}
+
 function comecar(s, passo) {
   sessao = s;
   document.body.classList.add('cantando');
   document.body.classList.toggle('afinando', !!s.afinador);
   travar(true);
+  $('pausar').disabled = !s.ctx || !!s.semPausa || !!s.afinador;
+  if (document.activeElement) document.activeElement.blur(); // senão o espaço apertaria o último botão clicado
   const girar = () => {
     if (sessao !== s) return;
     s.quadro = requestAnimationFrame(girar);
-    passo();
+    if (!s.pausada) passo();
   };
   girar();
 }

@@ -196,6 +196,7 @@ async function medir() {
   if (!s) return;
   zerarVoz();
   desenhar(-1, null);
+  s.semPausa = true; // parar no meio estragaria a medida
   const primeiro = s.ctx.currentTime + 1, cliques = [], palmas = [];
   for (let i = 0; i < 10; i++) {
     const t = primeiro + i * 0.8;

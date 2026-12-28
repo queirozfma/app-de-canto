@@ -8,6 +8,8 @@ function escolher(nova, som, titulo, voz = null, id = null) {
   audio = som;
   musicaId = id;
   $('editar').hidden = nova.livre || soLetra(nova) || !som || !id;
+  $('porLetra').hidden = !som || !id || !(nova.livre || soLetra(nova));
+  $('porLetra').textContent = nova.livre ? 'Pôr letra' : 'Mudar letra';
   vozGuia = voz;
   $('rotuloGuia').hidden = !voz;
   escolhida = nova;
@@ -22,6 +24,7 @@ function escolher(nova, som, titulo, voz = null, id = null) {
   $('rotuloRodada').hidden = !nova.livre;
   usar(nova);
   zerarVoz();
+  mostrarPontos(); // senão fica o total da música anterior
   $('titulo').textContent = titulo;
   $('voltar').hidden = nova === M.melodiaTeste;
   $('rotuloAjuste').hidden = !(som && !nova.livre);
@@ -62,7 +65,7 @@ async function abrirPronta(id) {
     const m = window.MUSICAS[id];
     const buffer = await decodificar(tirarBase64(m.som));
     const voz = m.voz ? await decodificar(tirarBase64(m.voz)) : null;
-    const corrigida = m.notas && notasCorrigidas(id), notas = m.notas ? corrigida || M.lerUltraStar(m.notas) : null;
+    const corrigida = notasCorrigidas(id), notas = corrigida || (m.notas ? M.lerUltraStar(m.notas) : null);
     const escala = notas ? null : escalaDoAudio(buffer);
     $('rodada').value = '60';
     escolher(notas || { ...M.melodiaLivre(buffer.duration), escala }, buffer, m.nome, voz, id);
@@ -112,12 +115,13 @@ async function abrirArquivos(lista) {
     }
     const nome = notas ? notas.titulo + (notas.artista ? ', ' + notas.artista : '') : som.name.replace(/\.[^.]+$/, '');
     // O resumo do conteúdo separa dois arquivos com o mesmo título.
-    const id = notas && 'arquivo:' + nome + ':' + [...texto].reduce((h, c) => (h * 31 + c.codePointAt(0)) | 0, 7).toString(36), corrigida = id && notasCorrigidas(id);
+    const id = notas ? 'arquivo:' + nome + ':' + [...texto].reduce((h, c) => (h * 31 + c.codePointAt(0)) | 0, 7).toString(36) : 'arquivo:som:' + som.name + ':' + som.size, corrigida = notasCorrigidas(id);
     if (corrigida) notas = { ...notas, ...corrigida };
     if (!notas) $('rodada').value = '0';
     const escala = notas ? null : escalaDoAudio(buffer);
     escolher(notas || { ...M.melodiaLivre(buffer.duration), escala }, buffer, nome, null, id);
     avisar(!notas ? 'Sem arquivo de notas. ' + textoEscala(escala)
+      : soLetra(notas) ? 'Letra pronta, sem notas nem pontos. Clique em Cantar.'
       : !buffer ? 'Notas abertas sem o áudio: o app toca a melodia. Para ouvir a música, escolha o .txt e o áudio juntos.'
         : (notas.dueto ? 'Dueto: o app mostra só a primeira voz. ' : '') + 'Música pronta' + (corrigida ? ', com as suas correções' : '') + '. Clique em Cantar. Se as notas estiverem fora do tempo, mexa em Notas.');
   } catch (e) { avisar('Não deu para abrir: ' + e.message, true); }
