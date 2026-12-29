@@ -8,6 +8,7 @@ erram mais. O resultado é estudos/<id>.js, com as faixas em Ogg para ouvir cada
 """
 import base64
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -198,6 +199,13 @@ def estudar(pasta, js=None):
                     melodia=quantizar(notas, bat), batida=batida(fx["drums"], bat), partes=forma(cr, fx, lim, fase))
 
 
+def gravar(arquivo, texto):
+    """Grava com outro nome e troca no fim: se o preparo parar no meio, o arquivo antigo continua inteiro."""
+    novo = arquivo.with_name(arquivo.name + ".novo")
+    novo.write_text(texto, encoding="utf-8")
+    os.replace(novo, arquivo)
+
+
 def main():
     pasta, id_, nome, js, destino = sys.argv[1:6]
     _, d = estudar(pasta, js)
@@ -208,12 +216,12 @@ def main():
         d["sons"][k] = base64.b64encode(r.stdout).decode()
     destino = pathlib.Path(destino)
     destino.mkdir(exist_ok=True)
-    (destino / f"{id_}.js").write_text(f'(window.ESTUDOS=window.ESTUDOS||{{}})["{id_}"]=' + json.dumps(d, ensure_ascii=False) + ";", encoding="utf-8")
+    gravar(destino / f"{id_}.js", f'(window.ESTUDOS=window.ESTUDOS||{{}})["{id_}"]=' + json.dumps(d, ensure_ascii=False) + ";")
     ids = {p.stem for p in destino.glob("*.js") if p.stem != "lista"}
     lista = [{"id": i, "nome": re.search(r'"nome": ("(?:[^"\\]|\\.)*")', (destino / f"{i}.js").read_text(encoding="utf-8"))[1]} for i in sorted(ids)]
     for i in lista:
         i["nome"] = json.loads(i["nome"])
-    (destino / "lista.js").write_text("window.LISTA_ESTUDOS=" + json.dumps(lista, ensure_ascii=False) + ";", encoding="utf-8")
+    gravar(destino / "lista.js", "window.LISTA_ESTUDOS=" + json.dumps(lista, ensure_ascii=False) + ";")
     nomes = "C C# D D# E F F# G G# A A# B".split()
     cif = [nomes[a // 2] + TIPOS[a % 2][0] for a in d["acordes"]]
     print(f"{nome}: {d['bpm']} BPM, {len(d['batidas'])} tempos, {len(d['melodia'])} notas ({d['de']}), partes {' '.join(p['letra'] + str(p['compasso'] + 1) for p in d['partes'])}")
