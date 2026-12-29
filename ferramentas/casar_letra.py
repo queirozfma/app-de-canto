@@ -15,6 +15,7 @@ import os
 import pathlib
 import sys
 import wave
+from array import array
 from typing import NamedTuple
 
 from limpar_letra import eh_legenda, limpar_letra, simplificar
@@ -28,6 +29,11 @@ MIN_OUVIDAS = 8         # com menos que isso não dá para saber se a letra é d
 MIN_PALAVRA = 0.12      # segundos: mais rápido que isso ninguém canta
 MAX_PALAVRA = 0.6       # segundos que uma palavra não ouvida ocupa, no máximo
 MAIS_LONGA = 7.9        # fazer_notas.py joga fora trecho de uma palavra com mais de 8 s
+
+
+# De onde veio cada casa do alinhamento, em um byte. ANDAR: tipo do passo, palavras ouvidas e palavras da letra que ele usa.
+PULOU, FALTOU, SOBROU, TROCOU, UMA_POR_DUAS, DUAS_POR_UMA = 1, 2, 3, 4, 5, 6
+ANDAR = {FALTOU: ("falta", 0, 1), SOBROU: ("sobra", 1, 0), TROCOU: ("troca", 1, 1), UMA_POR_DUAS: ("troca", 1, 2), DUAS_POR_UMA: ("troca", 2, 1)}
 
 
 class Palavra(NamedTuple):
@@ -56,44 +62,66 @@ def semelhanca(a: str, b: str) -> float:
 
 
 def alinhar(ouvidas: list[str], letra: list[str], comecos: list[int]) -> list[Passo]:
-    """Melhor caminho pela letra, podendo pular para o começo de qualquer verso: é assim que o refrão se repete."""
-    N, M = len(ouvidas), len(letra)
-    pontos = [[float("-inf")] * (M + 1) for _ in range(N + 1)]
-    veio: list[list[Passo | None]] = [[None] * (M + 1) for _ in range(N + 1)]
-    pontos[0][0] = 0.0
-    notas: dict[tuple[str, str], float] = {}
+    """Melhor caminho pela letra, podendo pular para o começo de qualquer verso: é assim que o refrão se repete.
 
-    def tentar(valor: float, tipo: str, i: int, i2: int, j: int, j2: int) -> None:
-        if valor > pontos[i2][j2]:
-            pontos[i2][j2], veio[i2][j2] = valor, Passo(tipo, i, i2, j, j2)
-
-    for i in range(N + 1):
-        linha = pontos[i]
+    Guarda só as últimas linhas de pontos e um byte por casa para o caminho: rap longo com página comprida dá milhões de casas.
+    """
+    M = len(letra)
+    nada = float("-inf")
+    numero = {b: n for n, b in enumerate(dict.fromkeys(letra))}
+    qual = [numero[b] for b in letra]
+    dupla = [letra[j] + letra[j + 1] for j in range(M - 1)]
+    notas: dict[str, array] = {}
+    veio, saltos = [], []       # por palavra ouvida: de onde veio cada casa, e de onde saiu o pulo
+    antes2, antes = None, None
+    for i in range(len(ouvidas) + 1):
+        linha, marca = [nada] * (M + 1), bytearray(M + 1)
+        if i == 0:
+            linha[0] = 0.0
+        else:
+            a = ouvidas[i - 1]
+            if a not in notas:
+                notas[a] = array("d", [semelhanca(a, b) for b in numero])
+            junto = ouvidas[i - 2] + a if i > 1 else None
+            _receber(linha, marca, antes, antes2, notas[a], qual, letra, dupla, a, junto)
         de = max(range(M + 1), key=linha.__getitem__)
         for k in comecos:
-            tentar(linha[de] - PULO, "pulo", i, i, de, k)
-        for j in range(M):
-            tentar(linha[j] - FALTA_OUVIR, "falta", i, i, j, j + 1)
-        if i == N:
-            break
-        a, seguinte = ouvidas[i], ouvidas[i + 1] if i + 1 < N else None
-        for j in range(M + 1):
-            p = linha[j]
-            tentar(p - SOBRA_OUVIDA, "sobra", i, i + 1, j, j)
-            if j == M:
-                break
-            b = letra[j]
-            if (a, b) not in notas:
-                notas[a, b] = semelhanca(a, b)
-            tentar(p + notas[a, b], "troca", i, i + 1, j, j + 1)
-            if seguinte is not None and a + seguinte == b:
-                tentar(p + IGUAL, "troca", i, i + 2, j, j + 1)
-            if j + 1 < M and a == b + letra[j + 1]:
-                tentar(p + IGUAL, "troca", i, i + 1, j, j + 2)
+            if linha[de] - PULO > linha[k]:
+                linha[k], marca[k] = linha[de] - PULO, PULOU
+        for j in range(1, M + 1):
+            if linha[j - 1] - FALTA_OUVIR > linha[j]:
+                linha[j], marca[j] = linha[j - 1] - FALTA_OUVIR, FALTOU
+        veio.append(marca)
+        saltos.append(de)
+        antes2, antes = antes, linha
+    return _voltar(veio, saltos, max(range(M + 1), key=antes.__getitem__))
 
-    caminho, i, j = [], N, max(range(M + 1), key=pontos[N].__getitem__)
-    while veio[i][j] is not None:
-        passo = veio[i][j]
+
+def _receber(linha: list[float], marca: bytearray, antes: list[float], antes2: list[float] | None, notas: array,
+             qual: list[int], letra: list[str], dupla: list[str], ouvida: str, junto: str | None) -> None:
+    """Preenche a linha de uma palavra ouvida a partir das anteriores."""
+    for j in range(len(linha)):
+        melhor, como = antes[j] - SOBRA_OUVIDA, SOBROU
+        if j:
+            v = antes[j - 1] + notas[qual[j - 1]]
+            if v >= melhor:
+                melhor, como = v, TROCOU
+            if j > 1 and dupla[j - 2] == ouvida and antes[j - 2] + IGUAL >= melhor:
+                melhor, como = antes[j - 2] + IGUAL, UMA_POR_DUAS
+            if junto is not None and letra[j - 1] == junto and antes2[j - 1] + IGUAL >= melhor:
+                melhor, como = antes2[j - 1] + IGUAL, DUAS_POR_UMA
+        linha[j], marca[j] = melhor, como
+
+
+def _voltar(veio: list[bytearray], saltos: list[int], j: int) -> list[Passo]:
+    caminho, i = [], len(veio) - 1
+    while veio[i][j]:
+        como = veio[i][j]
+        if como == PULOU:
+            passo = Passo("pulo", i, i, saltos[i], j)
+        else:
+            tipo, di, dj = ANDAR[como]
+            passo = Passo(tipo, i - di, i, j - dj, j)
         caminho.append(passo)
         i, j = passo.i, passo.j
     return caminho[::-1]

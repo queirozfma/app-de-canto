@@ -17,7 +17,7 @@ function painelNova(e) {
   const p = {
     rodando, livre: situacao === 'vazio' || feita,
     aceitaLetra: situacao === 'esperando-letra' || situacao === 'erro' || (rodando && onde < 3), // depois de um erro, outra letra refaz as notas
-    tentar: situacao === 'erro', parar: rodando, descartar: rodando || situacao === 'erro', pronta: feita,
+    tentar: situacao === 'erro', parar: situacao === 'andando', descartar: rodando || situacao === 'erro', pronta: feita,
     cifra: !!(e && e.cifra) && (rodando || situacao === 'erro'),
     porcento: situacao === 'andando' && Number.isFinite(e.porcento) ? Math.min(100, Math.max(0, e.porcento)) : null,
     etapas: ETAPAS_NOVA.map(([, nome], i) => ({ nome, estado: feita || i < onde ? 'feita' : i === onde && situacao !== 'vazio' ? (situacao === 'erro' ? 'falhou' : 'agora') : '' })),

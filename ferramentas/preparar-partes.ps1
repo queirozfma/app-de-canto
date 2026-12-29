@@ -13,7 +13,7 @@ $saidaDasPartes = 0
 function Write-Linha([string]$Tipo, [string]$Texto) { "$Tipo $(($Texto -replace '\s+', ' ').Trim())" }
 function Write-Inteiro([string]$Arquivo, [string]$Texto) {
   [IO.File]::WriteAllText("$Arquivo.novo", $Texto, $utf8)
-  Move-Item -LiteralPath "$Arquivo.novo" -Destination $Arquivo -Force
+  Move-Item -LiteralPath "$Arquivo.novo" -Destination $Arquivo -Force -ErrorAction Stop
 }
 # Roda um programa em Python desta pasta com o nome lido do arquivo. O erro dele vai para um registro.
 function Invoke-ComNome([string]$t, [string]$Programa, [string[]]$Pedido, [string]$Falha) {
@@ -46,7 +46,7 @@ function Invoke-ParteAudio([string]$t) {
     Save-Som "$t\musica.wav" @('-i', $audio.FullName, '-vn', '-ar', '44100', '-ac', '2')
     Split-Musica $t | ForEach-Object { Write-Linha DETALHE $_ }
     if (-not (Test-Path -LiteralPath "$t\htdemucs\musica\vocals.wav")) { throw 'a separação terminou sem a faixa da voz' }
-    Move-Item -LiteralPath "$t\htdemucs" -Destination "$t\faixas"
+    Move-Item -LiteralPath "$t\htdemucs" -Destination "$t\faixas" -ErrorAction Stop
   }
   Convert-Faixas "$t\faixas\musica" $t
   Write-Linha ETAPA transcrever
@@ -62,8 +62,8 @@ function Join-Letra([string]$t) {
   if ($LASTEXITCODE) { throw "não consegui casar a letra, ver $t\casar_letra.log" }
   $linhas
   $igual = (Test-Path -LiteralPath "$t\casada.json") -and (Get-FileHash -LiteralPath "$t\casada.json").Hash -eq (Get-FileHash -LiteralPath "$t\casada-nova.json").Hash
-  if (-not $igual -and (Test-Path -LiteralPath "$t\notas.txt")) { Remove-Item -LiteralPath "$t\notas.txt" -Force -Confirm:$false }
-  Move-Item -LiteralPath "$t\casada-nova.json" -Destination "$t\casada.json" -Force
+  if (-not $igual -and (Test-Path -LiteralPath "$t\notas.txt")) { Remove-Item -LiteralPath "$t\notas.txt" -Force -Confirm:$false -ErrorAction Stop }
+  Move-Item -LiteralPath "$t\casada-nova.json" -Destination "$t\casada.json" -Force -ErrorAction Stop
 }
 
 function Invoke-ParteMontar([string]$t) {
@@ -76,7 +76,7 @@ function Invoke-ParteMontar([string]$t) {
   Write-Linha ETAPA notas
   if (-not (Test-Path -LiteralPath "$t\notas.txt")) {
     Invoke-ComNome $t 'fazer_notas.py' @("$t\voz22.wav", "$t\casada.json", "$t\notas-novas.txt", '{nome}') 'não consegui tirar as notas' | Select-Object -First 2 | ForEach-Object { Write-Linha DETALHE $_ }
-    Move-Item -LiteralPath "$t\notas-novas.txt" -Destination "$t\notas.txt" -Force
+    Move-Item -LiteralPath "$t\notas-novas.txt" -Destination "$t\notas.txt" -Force -ErrorAction Stop
   }
   if (-not (Get-Item -LiteralPath "$t\notas.txt").Length) { Write-Linha AVISO 'Não achei voz cantada: a música entra no modo livre, sem letra nem notas.' }
   Write-Linha ETAPA montar

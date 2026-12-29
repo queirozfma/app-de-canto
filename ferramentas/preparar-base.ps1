@@ -28,23 +28,28 @@ function Get-Calor {
   $x = 0
   if ([int]::TryParse("$(nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader,nounits 2>$null | Select-Object -First 1)".Trim(), [ref]$x)) { $x } else { 999 } # sem leitura, trata como quente
 }
-function Split-Musica([string]$Pasta) {
-  if (-not $env:CANTO_SEM_PLACA -and (Test-Path -LiteralPath $pyPlaca) -and (Get-Command nvidia-smi -ErrorAction SilentlyContinue)) {
-    for ($i = 0; $i -lt 30 -and (Get-Calor) -gt 60; $i++) { Start-Sleep 3 } # esfria antes de começar outra
-    $quente = Get-Calor; $parou = $quente -gt 60; $inicio = Get-Date
-    if (-not $parou) {
-      $p = Start-Process $pyPlaca -ArgumentList "-I -m demucs -n htdemucs -d cuda -o `"$Pasta`" `"$Pasta\musica.wav`"" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Pasta\placa.log" -RedirectStandardError "$Pasta\placa-erro.log"
-      $null = $p.Handle # sem isto o PowerShell perde o código de saída
-      try {
-        while (-not $p.WaitForExit(1500)) {
-          $c = Get-Calor; $quente = [Math]::Max($quente, $c)
-          if ($c -ge $limite) { $parou = $true; break }
-        }
-      } finally { if (-not $p.HasExited) { taskkill /PID $p.Id /T /F *> $null } }
-      if (-not $parou -and $p.ExitCode -eq 0 -and (Test-Path "$Pasta\htdemucs\musica\vocals.wav")) { "   separada na placa de vídeo em $([int]((Get-Date) - $inicio).TotalSeconds) s, no máximo a $quente °C"; return }
+# Roda um programa na placa de vídeo, vigiando a temperatura. Devolve se deu certo e uma frase para mostrar.
+# É o único caminho para a placa: quem não puder usá-la refaz no processador.
+function Invoke-NaPlaca([string]$Programa, [string]$Pedido, [string]$Registro) {
+  if ($env:CANTO_SEM_PLACA -or -not (Test-Path -LiteralPath $Programa) -or -not (Get-Command nvidia-smi -ErrorAction SilentlyContinue)) { return @{ certo = $false; frase = 'sem placa de vídeo: uso o processador' } }
+  for ($i = 0; $i -lt 30 -and (Get-Calor) -gt 60; $i++) { Start-Sleep 3 } # esfria antes de começar
+  $quente = Get-Calor; $inicio = Get-Date
+  if ($quente -gt 60) { return @{ certo = $false; frase = "a placa está quente ($quente °C): continuo no processador" } }
+  $p = Start-Process $Programa -ArgumentList $Pedido -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Registro.log" -RedirectStandardError "$Registro-erro.log"
+  $null = $p.Handle # sem isto o PowerShell perde o código de saída
+  try {
+    while (-not $p.WaitForExit(1500)) {
+      $quente = [Math]::Max($quente, (Get-Calor))
+      if ($quente -ge $limite) { return @{ certo = $false; frase = "a placa passou do limite de temperatura ($quente °C): continuo no processador" } }
     }
-    if ($parou) { "   a placa passou do limite de temperatura ($quente °C): continuo no processador" } else { "   a placa não deu conta (ver $Pasta\placa-erro.log): continuo no processador" }
-  }
+  } finally { if (-not $p.HasExited) { taskkill /PID $p.Id /T /F *> $null; [void]$p.WaitForExit(5000) } }
+  if ($p.ExitCode) { return @{ certo = $false; frase = "a placa não deu conta (ver $Registro-erro.log): continuo no processador" } }
+  @{ certo = $true; frase = "na placa de vídeo em $([int]((Get-Date) - $inicio).TotalSeconds) s, no máximo a $quente °C" }
+}
+function Split-Musica([string]$Pasta) {
+  $r = Invoke-NaPlaca $pyPlaca "-I -m demucs -n htdemucs -d cuda -o `"$Pasta`" `"$Pasta\musica.wav`"" "$Pasta\placa"
+  if ($r.certo -and (Test-Path -LiteralPath "$Pasta\htdemucs\musica\vocals.wav")) { "   separada $($r.frase)"; return }
+  "   $($r.frase)"
   & $py -I -m demucs -n htdemucs --overlap 0.1 -o $Pasta "$Pasta\musica.wav" *> "$Pasta\demucs.log"
   if ($LASTEXITCODE) { throw "a separação falhou, ver $Pasta\demucs.log" }
 }
@@ -78,7 +83,7 @@ function Save-Som([string]$Destino, [string[]]$Pedido) {
   $novo = Join-Path (Split-Path $Destino) ('novo-' + (Split-Path $Destino -Leaf))
   ffmpeg -v error -nostdin -y @Pedido $novo
   if ($LASTEXITCODE) { throw "não consegui gravar $(Split-Path $Destino -Leaf)" }
-  Move-Item -LiteralPath $novo -Destination $Destino -Force
+  Move-Item -LiteralPath $novo -Destination $Destino -Force -ErrorAction Stop
 }
 # Idioma: ouve 30 s do meio da voz, sem os silêncios, porque o começo costuma ser só instrumental.
 function Get-Lingua([string]$t) {
@@ -88,13 +93,23 @@ function Get-Lingua([string]$t) {
   [void][double]::TryParse((ffprobe -v error -show_entries format=duration -of csv=p=0 "$t\semsil.wav"), 'Float', [Globalization.CultureInfo]::InvariantCulture, [ref]$dur)
   if ($dur -gt 3) {
     ffmpeg -v error -y -ss ([int][Math]::Floor($dur / 3)) -t 30 -i "$t\semsil.wav" "$t\amostra.wav"
-    & $whisper -m $modelo -f "$t\amostra.wav" -dl *> "$t\idioma.log"
-    if ((Get-Content "$t\idioma.log" -Raw) -match 'auto-detected language: (\w+)') { $lingua = $Matches[1] }
+    [void](Invoke-Whisper "-f `"$t\amostra.wav`" -dl" "$t\idioma")
+    if (((Get-Content -LiteralPath "$t\idioma.log", "$t\idioma-erro.log") -join ' ') -match 'auto-detected language: (\w+)') { $lingua = $Matches[1] }
   }
   $lingua
 }
+# O Whisper também usa a placa, com o mesmo vigia; se não der, refaz no processador (-ng).
+function Invoke-Whisper([string]$Pedido, [string]$Registro) {
+  $Pedido = "-m `"$modelo`" $Pedido"
+  if ((Invoke-NaPlaca $whisper $Pedido $Registro).certo) { return $true }
+  $p = Start-Process $whisper -ArgumentList "$Pedido -ng" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Registro.log" -RedirectStandardError "$Registro-erro.log"
+  $null = $p.Handle
+  try { $p.WaitForExit() } finally { if (-not $p.HasExited) { taskkill /PID $p.Id /T /F *> $null } }
+  return $p.ExitCode -eq 0
+}
 function Convert-Letra([string]$t, [string]$lingua) {
-  & $whisper -m $modelo -f "$t\voz16.wav" -l $lingua -mc 0 -sns -ojf -of "$t\letra-nova" -np *> "$t\whisper.log"
-  if ($LASTEXITCODE -or -not (Test-Path -LiteralPath "$t\letra-nova.json")) { throw "a letra falhou, ver $t\whisper.log" }
-  Move-Item -LiteralPath "$t\letra-nova.json" -Destination "$t\letra.json" -Force
+  Remove-Item -LiteralPath "$t\letra-nova.json" -Force -Confirm:$false -ErrorAction SilentlyContinue # sobra de uma vez interrompida
+  $certo = Invoke-Whisper "-f `"$t\voz16.wav`" -l $lingua -mc 0 -sns -ojf -of `"$t\letra-nova`" -np" "$t\whisper"
+  if (-not $certo -or -not (Test-Path -LiteralPath "$t\letra-nova.json")) { throw "a letra falhou, ver $t\whisper-erro.log" }
+  Move-Item -LiteralPath "$t\letra-nova.json" -Destination "$t\letra.json" -Force -ErrorAction Stop
 }

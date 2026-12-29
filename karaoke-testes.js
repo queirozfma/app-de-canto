@@ -39,6 +39,7 @@ teste('Recomeçar limpa o retorno', retorno.nota === null && retorno.frase === -
 const nova = (situacao, etapa, mais = {}) => painelNova({ situacao, etapa, porcento: null, avisos: [], ...mais });
 teste('Música nova: sem nada em andamento, dá para começar', painelNova(null).livre && nova('vazio').livre && !nova('vazio').parar && !nova('vazio').descartar);
 teste('Música nova: andando, só dá para parar ou descartar', (({ livre, parar, descartar, tentar }) => !livre && parar && descartar && !tentar)(nova('andando', 'separar')));
+teste('Música nova: esperando a letra não há o que parar', !nova('esperando-letra', 'letra').parar && nova('esperando-letra', 'letra').descartar);
 teste('Música nova: letra só é aceita antes da etapa da letra', ['baixar', 'separar', 'transcrever', 'letra', 'notas', 'montar'].map((e) => +nova('andando', e).aceitaLetra).join('') === '111000' && nova('esperando-letra', 'letra').aceitaLetra && !nova('pronta', 'montar').aceitaLetra);
 teste('Música nova: depois de um erro dá para mandar outra letra, em qualquer etapa', ['separar', 'letra', 'notas', 'montar'].every((e) => nova('erro', e).aceitaLetra));
 teste('Música nova: erro mostra o motivo e a etapa que falhou', (({ frase, tentar, etapas }) => tentar && frase === 'Parou: sem internet' && etapas.map((e) => e.estado).join() === 'feita,falhou,,,,')(nova('erro', 'separar', { erro: 'sem internet' })));
