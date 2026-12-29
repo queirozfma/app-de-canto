@@ -1,4 +1,4 @@
-﻿# Refaz "programa\App de Canto.exe". Só é preciso se programa.cs mudar; mudança no HTML não precisa disso.
+﻿# Refaz "programa\App de Canto.exe". Só é preciso se algum programa*.cs mudar; mudança no HTML não precisa disso.
 $ErrorActionPreference = 'Stop'
 $app = Split-Path $PSScriptRoot
 $saida = "$app\programa"
@@ -40,6 +40,7 @@ Get-ChildItem -LiteralPath $saida -Filter 'App de Canto.antigo*.exe' | Remove-It
 if (Test-Path "$saida\App de Canto.exe") { Rename-Item -LiteralPath "$saida\App de Canto.exe" "App de Canto.antigo$(Get-Date -Format HHmmss).exe" }
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /codepage:65001 /optimize `
   "/out:$saida\App de Canto.exe" "/win32icon:$PSScriptRoot\icone.ico" "/win32manifest:$PSScriptRoot\programa.manifest" `
-  "/r:$saida\Microsoft.Web.WebView2.Core.dll" "/r:$saida\Microsoft.Web.WebView2.WinForms.dll" "$PSScriptRoot\programa.cs"
+  "/r:$saida\Microsoft.Web.WebView2.Core.dll" "/r:$saida\Microsoft.Web.WebView2.WinForms.dll" /r:System.Web.Extensions.dll `
+  "$PSScriptRoot\programa.cs" "$PSScriptRoot\programa-links.cs" "$PSScriptRoot\programa-processo.cs" "$PSScriptRoot\programa-nova.cs"
 if ($LASTEXITCODE) { throw 'não compilou' }
 "Pronto: $saida\App de Canto.exe"

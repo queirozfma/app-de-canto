@@ -3,6 +3,7 @@ using System;
 using System.Drawing;
 using System.IO;
 using System.Reflection;
+using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -31,6 +32,7 @@ class Janela : Form
     }
 
     bool podeFechar;
+    MusicaNova nova; // o "Pôr música nova" do Karaokê
 
     // A página não consegue avisar sozinha quando a janela fecha, então o programa pergunta se há algo sem salvar.
     async void AntesDeFechar(object sender, FormClosingEventArgs e)
@@ -46,8 +48,21 @@ class Janela : Form
         catch { } // página travada: fecha mesmo assim
         if (r == "true" && MessageBox.Show(this, "Você tem trabalho que ainda não foi salvo. Fechar mesmo assim?", "App de Canto",
             MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        if (nova != null && nova.Trabalhando && MessageBox.Show(this, "Uma música está sendo preparada. Se fechar agora, o preparo para, mas o que já foi feito fica guardado. Fechar?", "App de Canto",
+            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         podeFechar = true;
         Close();
+    }
+
+    // O preparo roda fora da tela, e a página só pode ser chamada por aqui, na vez da janela.
+    void ContarParaPagina(System.Collections.Generic.Dictionary<string, object> aviso)
+    {
+        if (IsDisposed || !IsHandleCreated) return;
+        try
+        {
+            BeginInvoke((Action)(() => { if (!IsDisposed && tela.CoreWebView2 != null) tela.CoreWebView2.PostWebMessageAsJson(new JavaScriptSerializer().Serialize(aviso)); }));
+        }
+        catch (InvalidOperationException) { } // a janela fechou nesse instante
     }
 
     static bool DoApp(string endereco) { return endereco.StartsWith(Endereco, StringComparison.OrdinalIgnoreCase); }
@@ -73,6 +88,8 @@ class Janela : Form
                     ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
             };
             w.NavigationStarting += (s, n) => { if (!DoApp(n.Uri)) n.Cancel = true; };
+            nova = new MusicaNova(app, ContarParaPagina);
+            w.WebMessageReceived += (s, m) => { if (DoApp(m.Source)) nova.Receber(m.WebMessageAsJson); };
             w.NewWindowRequested += (s, n) => { n.Handled = true; };
             w.SetVirtualHostNameToFolderMapping("canto.example", app, CoreWebView2HostResourceAccessKind.DenyCors);
             await w.CallDevToolsProtocolMethodAsync("Network.enable", "{}");
