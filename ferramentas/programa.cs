@@ -107,6 +107,13 @@ class Janela : Form
     static void Main()
     {
         Application.EnableVisualStyles();
-        Application.Run(new Janela());
+        using (var unica = new System.Threading.Mutex(false, @"Local\AppDeCantoAberto"))
+        {
+            bool minha;
+            try { minha = unica.WaitOne(0); } catch (System.Threading.AbandonedMutexException) { minha = true; } // a janela anterior caiu
+            // Duas janelas mexeriam na mesma música em preparo.
+            if (!minha) { MessageBox.Show("O App de Canto já está aberto.", "App de Canto", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            try { Application.Run(new Janela()); } finally { unica.ReleaseMutex(); }
+        }
     }
 }

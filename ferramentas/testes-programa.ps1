@@ -40,8 +40,8 @@ class B { static int Main(string[] o) {
   File.AppendAllText(@"..\baixou.log", o[o.Length - 1] + "\n");
   if (File.Exists(@"..\travar")) System.Threading.Thread.Sleep(60000);
   if (File.Exists(@"..\falhar-baixar")) { Console.Error.WriteLine("ERROR: Private video"); return 1; }
-  Console.WriteLine("TITULO Canção \"boa\""); Console.WriteLine("ARTISTA Fulano"); Console.WriteLine("BAIXA  50.0%");
-  File.WriteAllText("audio.m4a", "som"); return 0; } }
+  Console.WriteLine("ARTISTA Fulano"); Console.WriteLine("TITULO Canção \"boa\""); Console.WriteLine("BAIXA  50.0%");
+  File.WriteAllText("audio.m4a", "som"); return File.Exists(@"..\falhar-no-fim") ? 1 : 0; } }
 '@
 @'
 param([string]$Trabalho, [string]$Parte)
@@ -100,7 +100,7 @@ try {
   Test-Que 'Dá para trocar a letra depois de uma falha' ($n.Retrato()['temLetra']) $n.Recusa
   Send-Pedido $n @{ tipo = 'tentar' }
   $r = Wait-Situacao $n 'pronta'
-  Test-Que 'Tentar de novo não repete o que já deu certo' ((Get-Content "$nova\baixou.log").Count -eq 1 -and ((Get-Content "$nova\preparo.log") -join ',') -eq 'audio,montar,montar') ((Get-Content "$nova\preparo.log") -join ',')
+  Test-Que 'Tentar de novo não repete o que já deu certo' ((Get-Content "$nova\baixou.log").Count -eq 1 -and ((Get-Content "$nova\preparo.log") -join ',') -eq 'audio,montar,audio,montar') ((Get-Content "$nova\preparo.log") -join ',')
 
   $n.AbrirNoNavegador = [Action[string]] { param($e) $script:aberto = $e }
   Send-Pedido $n @{ tipo = 'comecar'; link = $link; cifra = $cifra; nome = 'Com letra'; autorizado = $true }
@@ -111,6 +111,25 @@ try {
   Send-Pedido $n @{ tipo = 'letra'; texto = 'lá lá lá' }
   $r = Wait-Situacao $n 'pronta'
   Test-Que 'Com a letra colada, termina sem aviso' ($r['situacao'] -eq 'pronta' -and $r['avisos'].Count -eq 0) "$($r['situacao']) $($r['avisos'])"
+
+  # Sobra de um pedido antigo do mesmo vídeo, e download que cai depois de já ter o arquivo.
+  New-Item -ItemType Directory -Force "$nova\$id" | Out-Null
+  'id.txt', 'letra.txt', 'pronta.txt' | ForEach-Object { Set-Content "$nova\$id\$_" 'velho' }
+  Set-Content "$nova\falhar-no-fim" 1
+  Send-Pedido $n @{ tipo = 'comecar'; link = $link; autorizado = $true }
+  $r = Wait-Situacao $n 'erro'
+  Test-Que 'Pedido novo não usa sobra do antigo' (-not (Test-Path "$nova\$id\id.txt") -and -not (Test-Path "$nova\$id\pronta.txt") -and -not $r['temLetra']) ''
+  Test-Que 'Download que cai no fim já guardou o nome' ((New-Nova).Retrato()['nome'] -eq 'Fulano - Canção boa') $r['nome']
+  Remove-Item "$nova\falhar-no-fim"
+  Send-Pedido $n @{ tipo = 'tentar' }
+  Test-Que 'E a nova tentativa termina' ((Wait-Situacao $n 'pronta')['situacao'] -eq 'pronta') $n.Retrato()['erro']
+
+  # Estado que não dá para gravar: vira erro, em vez de ficar andando para sempre.
+  $preso = [IO.File]::Open("$nova\estado.json", 'Open', 'Read', 'None')
+  Send-Pedido $n @{ tipo = 'comecar'; link = $link; nome = 'Presa'; autorizado = $true }
+  Test-Que 'Falha ao começar vira erro' ($n.Retrato()['situacao'] -eq 'erro' -and $n.Retrato()['erro'] -like 'Não consegui começar*') $n.Retrato()['situacao']
+  $preso.Close()
+  Send-Pedido $n @{ tipo = 'descartar' }
 
   Set-Content "$nova\travar" 1
   Send-Pedido $n @{ tipo = 'comecar'; link = $link; nome = 'Parada'; autorizado = $true }

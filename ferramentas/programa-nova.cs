@@ -30,6 +30,8 @@ public class MusicaNova
 {
     const int MaximoMinutos = 15; // mais que isso não cabe na memória na hora de separar a voz
     const int MaximoLetra = 20000;
+    // Se a pasta de um pedido antigo do mesmo vídeo não pôde ser apagada, estes arquivos trariam o nome e a letra de antes.
+    static readonly string[] SobrasDeOutroPedido = { "id.txt", "nome.txt", "letra.txt", "montando.txt", "pronta.txt" };
     readonly string entrada, nova, arquivoEstado;
     readonly Action<Dictionary<string, object>> publicar;
     readonly object trava = new object();
@@ -92,6 +94,7 @@ public class MusicaNova
             if (pedido.Situacao != "vazio" && pedido.Situacao != "pronta") { Recusar("", "Já tem uma música em andamento. Termine ou descarte antes de começar outra."); return; }
             pedido = new Pedido { Video = video, Cifra = pagina ?? "", Nome = Links.LimparNome(nome), LetraDecidida = pagina == null };
             Directory.CreateDirectory(Pasta);
+            foreach (string sobra in SobrasDeOutroPedido) File.Delete(Path.Combine(Pasta, sobra));
         }
         Seguir();
         if (pagina != null) AbrirCifra();
@@ -157,10 +160,16 @@ public class MusicaNova
             pedido.Situacao = "andando";
             pedido.Erro = "";
             pedido.Avisos.Clear();
-            processo = new Processo();
+            try { processo = new Processo(); Guardar(); }
+            catch (Exception e) // sem isto ficaria "andando" sem ninguém trabalhando
+            {
+                if (processo != null) processo.Dispose();
+                processo = null;
+                pedido.Situacao = "erro";
+                pedido.Erro = "Não consegui começar: " + e.Message;
+            }
         }
-        Guardar();
-        Task.Run(() => Trabalhar());
+        if (Trabalhando) Task.Run(() => Trabalhar()); else Publicar();
     }
 
     // A situação só muda depois que tudo foi solto: assim uma letra que chega nesse instante não encontra o trabalho pela metade.
@@ -180,7 +189,11 @@ public class MusicaNova
         }
         if (letraJaVeio) { Seguir(); return; }
         try { Guardar(); }
-        catch (IOException e) { lock (trava) pedido.Avisos.Add("Não consegui guardar o andamento: " + e.Message); }
+        catch (Exception e)
+        {
+            if (!(e is IOException || e is UnauthorizedAccessException)) throw;
+            lock (trava) pedido.Avisos.Add("Não consegui guardar o andamento: " + e.Message);
+        }
         Publicar();
     }
 
@@ -189,7 +202,9 @@ public class MusicaNova
         using (new FileStream(Path.Combine(nova, ".trava"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None)) // duas janelas do app não preparam ao mesmo tempo
         {
             if (AudioBaixado() == null) Baixar();
-            if (!pedido.AudioPronto) { Preparar("audio"); lock (trava) pedido.AudioPronto = true; }
+            lock (trava) if (pedido.Nome == "") pedido.Nome = "Música " + pedido.Video; // o download terminou, mas o app fechou antes de saber o título
+            Preparar("audio"); // chamado sempre: quem sabe o que já está pronto é o disco, e o preparo pula essas partes
+            lock (trava) pedido.AudioPronto = true;
             lock (trava) if (!pedido.LetraDecidida) { pedido.Etapa = "letra"; detalhe = ""; return "esperando-letra"; }
             Preparar("montar");
             if (pedido.Id == "") throw new Exception("O preparo terminou sem dizer qual música ficou pronta.");
@@ -208,24 +223,32 @@ public class MusicaNova
         Mudar("baixar", "");
         string programa = Baixador ?? Processo.Achar("yt-dlp.exe", "yt-dlp.yt-dlp");
         if (programa == null) throw new Exception("Não achei o yt-dlp neste PC. É ele que baixa o áudio.");
-        string titulo = "", artista = "", erro = "";
+        string artista = "", erro = "";
         int saida = processo.Rodar(programa, OpcoesDoBaixador(), Pasta, null, linha =>
         {
-            if (linha.StartsWith("TITULO ")) titulo = linha.Substring(7);
-            else if (linha.StartsWith("ARTISTA ")) artista = linha.Substring(8);
+            if (linha.StartsWith("ARTISTA ")) artista = linha.Substring(8);
+            else if (linha.StartsWith("TITULO ")) GuardarNome(artista, linha.Substring(7));
             else if (linha.StartsWith("BAIXA ")) MostrarPorcento(linha.Substring(6));
         }, linha => { if (!linha.StartsWith("WARNING")) erro = linha; });
         if (saida != 0) throw new Exception(ExplicarErro(erro));
         if (AudioBaixado() == null) throw new Exception("Nada foi baixado. Transmissão ao vivo e vídeo com mais de " + MaximoMinutos + " minutos não servem.");
-        lock (trava) if (pedido.Nome == "") pedido.Nome = NomeDoVideo(artista, titulo);
-        Guardar();
+    }
+
+    // Guardado assim que o título chega: se o download cair depois, a próxima tentativa já sabe o nome.
+    void GuardarNome(string artista, string titulo)
+    {
+        lock (trava) { if (pedido.Nome != "") return; pedido.Nome = NomeDoVideo(artista, titulo); }
+        try { Guardar(); }
+        catch (IOException) { } // é guardado de novo no fim da etapa
+        catch (UnauthorizedAccessException) { }
+        Publicar();
     }
 
     List<string> OpcoesDoBaixador()
     {
         var o = new List<string> { "--ignore-config", "--no-playlist", "--continue", "--newline", "--no-color", "--encoding", "utf-8", "--retries", "2", "--fragment-retries", "2",
             "--socket-timeout", "30", "--match-filters", "!is_live & live_status!=?is_upcoming & duration<=?" + MaximoMinutos * 60, "-f", "bestaudio[ext=m4a]/bestaudio", "-o", "audio.%(ext)s",
-            "--progress", "--progress-template", "download:BAIXA %(progress._percent_str)s", "--print", "before_dl:TITULO %(title)s", "--print", "before_dl:ARTISTA %(artist|)s", "--no-simulate" };
+            "--progress", "--progress-template", "download:BAIXA %(progress._percent_str)s", "--print", "before_dl:ARTISTA %(artist|)s", "--print", "before_dl:TITULO %(title)s", "--abort-on-unavailable-fragments", "--no-simulate" };
         string deno = Processo.Achar("deno.exe", "DenoLand.Deno"), ffmpeg = Processo.Achar("ffmpeg.exe", "yt-dlp.FFmpeg");
         if (deno != null) o.AddRange(new[] { "--js-runtimes", "deno:" + deno });
         if (ffmpeg != null) o.AddRange(new[] { "--ffmpeg-location", Path.GetDirectoryName(ffmpeg) });
@@ -323,8 +346,9 @@ public class MusicaNova
             Directory.CreateDirectory(nova);
             string rascunho = arquivoEstado + ".tmp";
             File.WriteAllText(rascunho, new JavaScriptSerializer().Serialize(pedido), new UTF8Encoding(false));
-            File.Delete(arquivoEstado);
-            File.Move(rascunho, arquivoEstado);
+            for (int vez = 0; ; vez++) // antivírus e afins seguram o arquivo por instantes
+                try { if (File.Exists(arquivoEstado)) File.Replace(rascunho, arquivoEstado, null); else File.Move(rascunho, arquivoEstado); return; }
+                catch (Exception e) { if (vez >= 5 || !(e is IOException || e is UnauthorizedAccessException)) throw; System.Threading.Thread.Sleep(30 << vez); }
         }
     }
 
