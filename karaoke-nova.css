@@ -1,0 +1,28 @@
+/* Janela "Pôr música nova" do Karaokê. As cores vêm de estilo.css, para valer em todos os temas. */
+#nova { width: min(680px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; overflow: auto; color: var(--texto); background: var(--painel); border: 1px solid var(--borda); border-radius: 6px; box-shadow: 0 12px 40px #000c; }
+#nova::backdrop { background: #000a; }
+#nova .barraTitulo { position: sticky; top: 0; z-index: 1; align-items: center; }
+#nova .barraTitulo h2 { margin: 0; font-size: 1rem; }
+#novaCorpo { display: grid; gap: 10px; padding: 12px 14px 14px; }
+#nova .campo { display: grid; gap: 3px; }
+#nova .campo input, #novaLetra { width: 100%; }
+#novaLetra { font: inherit; line-height: 1.4; color: var(--texto); background: var(--visor); border: 1px solid var(--borda); border-radius: 3px; padding: 6px 10px; resize: vertical; }
+#novaLetra:disabled { opacity: .4; }
+#nova p { margin: 0; }
+#novaSoPrograma, #novaPesado, #novaTemLetra { font-size: .92rem; color: var(--apagado); }
+#novaRecusa, #novaFrase.erro { color: var(--longe); overflow-wrap: anywhere; }
+#novaRecusa:empty { display: none; }
+#novaAndamento { display: grid; gap: 8px; padding: 10px 12px; background: var(--visor); border-radius: 4px; }
+#novaTitulo { overflow-wrap: anywhere; }
+#novaTitulo:empty { display: none; }
+#novaBarra { width: 100%; height: 10px; accent-color: var(--certa); }
+#novaEtapas { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font-size: .88rem; color: var(--apagado); }
+#novaEtapas li::before { content: "○ "; }
+#novaEtapas .feita::before { content: "✓ "; }
+#novaEtapas .agora { color: var(--certa); font-weight: 700; }
+#novaEtapas .agora::before { content: "● "; }
+#novaEtapas .falhou { color: var(--longe); }
+#novaEtapas .falhou::before { content: "✕ "; }
+#novaAvisos { margin: 0; padding-left: 1.2em; font-size: .92rem; color: var(--perto); overflow-wrap: anywhere; }
+#novaAvisos:empty { display: none; }
+#nova .acoes { display: flex; flex-wrap: wrap; gap: 8px; }

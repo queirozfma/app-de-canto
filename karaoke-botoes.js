@@ -6,12 +6,6 @@ $('cantar').onclick = () => cantar(false);
 $('livre').onclick = () => cantar(true);
 $('abrir').onclick = () => $('arquivos').click();
 $('arquivos').onchange = () => { abrirArquivos([...$('arquivos').files]); $('arquivos').value = ''; };
-for (const { id, nome } of window.LISTA || []) {
-  const o = document.createElement('option');
-  o.value = id;
-  o.textContent = nome.length > 40 ? nome.slice(0, 39) + '…' : nome;
-  $('prontas').append(o);
-}
 $('prontas').onchange = () => {
   const id = $('prontas').value;
   $('prontas').value = ''; // volta ao nome da lista; a música aberta aparece no título

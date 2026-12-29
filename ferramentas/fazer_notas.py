@@ -284,9 +284,12 @@ def juntar(notas, comecos):
     return saida
 
 def ler_palavras(caminho):
-    """Junta os pedaços do whisper em palavras com começo e fim."""
     with open(caminho, encoding="utf-8", errors="replace") as f:
-        dados = json.load(f)
+        return juntar_palavras(json.load(f))
+
+
+def juntar_palavras(dados):
+    """Junta os pedaços do whisper em palavras com começo e fim."""
     palavras = []
     for trecho in dados["transcription"]:
         dura = (trecho["offsets"]["to"] - trecho["offsets"]["from"]) / 1000

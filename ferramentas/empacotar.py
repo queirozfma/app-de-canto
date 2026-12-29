@@ -6,11 +6,21 @@ Ponha - no lugar de guia.mp3 ou notas.txt quando a música não tiver.
 """
 import base64
 import json
+import os
 import pathlib
 import re
 import sys
 
 pasta = pathlib.Path(sys.argv[1])
+
+
+def gravar(arquivo, texto):
+    """Grava com outro nome e troca no fim: o app nunca lê um arquivo pela metade."""
+    novo = arquivo.with_name(arquivo.name + ".novo")
+    novo.write_text(texto, encoding="utf-8")
+    os.replace(novo, arquivo)
+
+
 if len(sys.argv) > 2:
     id_, nome, som, voz, notas = sys.argv[2:7]
     b64 = lambda p: base64.b64encode(pathlib.Path(p).read_bytes()).decode()
@@ -19,8 +29,8 @@ if len(sys.argv) > 2:
         dados["notas"] = pathlib.Path(notas).read_text(encoding="utf-8")
     if voz != "-":
         dados["voz"] = b64(voz)
-    (pasta / f"{id_}.js").write_text(
-        f"(window.MUSICAS=window.MUSICAS||{{}})[{json.dumps(id_)}]={json.dumps(dados, ensure_ascii=False)};", encoding="utf-8")
+    gravar(pasta / f"{id_}.js",
+           f"(window.MUSICAS=window.MUSICAS||{{}})[{json.dumps(id_)}]={json.dumps(dados, ensure_ascii=False)};")
 
 lista = []
 for arq in sorted(pasta.glob("*.js")):
@@ -29,5 +39,5 @@ for arq in sorted(pasta.glob("*.js")):
     with open(arq, encoding="utf-8") as f:
         achado = re.search(r'"?nome"?:\s*("(?:[^"\\]|\\.)*")', f.read(2000))
     lista.append({"id": arq.stem, "nome": json.loads(achado.group(1)) if achado else arq.stem})
-(pasta / "lista.js").write_text(f"window.LISTA={json.dumps(lista, ensure_ascii=False)};", encoding="utf-8")
+gravar(pasta / "lista.js", f"window.LISTA={json.dumps(lista, ensure_ascii=False)};")
 print(f"{len(lista)} músicas na lista do app")

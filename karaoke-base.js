@@ -40,7 +40,7 @@ function mostrarAtraso() {
 }
 function avisar(texto, erro) { $('aviso').textContent = texto; $('aviso').className = erro ? 'erro' : ''; }
 function travar(rodando) {
-  for (const id of ['cantar', 'livre', 'abrir', 'prontas', 'quem', 'rodada', 'voltar', 'medir', 'demo', 'tipoDemo', 'tom', 'vel', 'treino', 'de', 'ate', 'guardar', 'replay', 'salvar', 'tocador', 'tomPife', 'acharTom', 'afinador', 'editar', 'porLetra']) $(id).disabled = rodando;
+  for (const id of ['cantar', 'livre', 'abrir', 'prontas', 'quem', 'rodada', 'voltar', 'medir', 'demo', 'tipoDemo', 'tom', 'vel', 'treino', 'de', 'ate', 'guardar', 'replay', 'salvar', 'tocador', 'tomPife', 'acharTom', 'afinador', 'editar', 'porLetra', 'novaAbrir']) $(id).disabled = rodando;
   $('parar').disabled = !rodando;
   $('pausar').disabled = true; // comecar() libera, quando a sessão tem som para congelar
   $('pausar').textContent = $('ltPausar').textContent = 'Pausar';
