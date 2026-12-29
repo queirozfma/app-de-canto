@@ -98,10 +98,14 @@ function Get-Lingua([string]$t) {
   }
   $lingua
 }
+# Write-Host, e não saída comum, porque quem chama guarda a resposta e o aviso tem que aparecer antes da demora.
+function Write-Andamento([string]$Texto) { Write-Host "   $Texto" }
 # O Whisper também usa a placa, com o mesmo vigia; se não der, refaz no processador (-ng).
 function Invoke-Whisper([string]$Pedido, [string]$Registro) {
   $Pedido = "-m `"$modelo`" $Pedido"
-  if ((Invoke-NaPlaca $whisper $Pedido $Registro).certo) { return $true }
+  $r = Invoke-NaPlaca $whisper $Pedido $Registro
+  if ($r.certo) { return $true }
+  Write-Andamento "$($r.frase). A letra pode levar bem mais que a duração da música" # medido: 34 s de voz, 8 minutos
   $p = Start-Process $whisper -ArgumentList "$Pedido -ng" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Registro.log" -RedirectStandardError "$Registro-erro.log"
   $null = $p.Handle
   try { $p.WaitForExit() } finally { if (-not $p.HasExited) { taskkill /PID $p.Id /T /F *> $null } }

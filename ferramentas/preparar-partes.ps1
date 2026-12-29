@@ -11,6 +11,7 @@ $env:PYTHONIOENCODING = 'utf-8'
 $saidaDasPartes = 0
 
 function Write-Linha([string]$Tipo, [string]$Texto) { "$Tipo $(($Texto -replace '\s+', ' ').Trim())" }
+function Write-Andamento([string]$Texto) { Write-Host (Write-Linha DETALHE $Texto) }
 function Write-Inteiro([string]$Arquivo, [string]$Texto) {
   [IO.File]::WriteAllText("$Arquivo.novo", $Texto, $utf8)
   Move-Item -LiteralPath "$Arquivo.novo" -Destination $Arquivo -Force -ErrorAction Stop
