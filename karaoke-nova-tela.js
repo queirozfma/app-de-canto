@@ -46,7 +46,7 @@ function mostrarNova() {
 
 function recusarNova(campo, motivo) {
   $('novaRecusa').textContent = motivo;
-  const onde = { link: 'novaLink', cifra: 'novaCifra', autorizado: 'novaAutorizado' }[campo];
+  const onde = { link: 'novaLink', cifra: 'novaCifra', autorizado: 'novaAutorizado', letra: 'novaLetra' }[campo];
   if (onde && !$(onde).disabled) $(onde).focus();
 }
 

@@ -40,6 +40,7 @@ const nova = (situacao, etapa, mais = {}) => painelNova({ situacao, etapa, porce
 teste('Música nova: sem nada em andamento, dá para começar', painelNova(null).livre && nova('vazio').livre && !nova('vazio').parar && !nova('vazio').descartar);
 teste('Música nova: andando, só dá para parar ou descartar', (({ livre, parar, descartar, tentar }) => !livre && parar && descartar && !tentar)(nova('andando', 'separar')));
 teste('Música nova: letra só é aceita antes da etapa da letra', ['baixar', 'separar', 'transcrever', 'letra', 'notas', 'montar'].map((e) => +nova('andando', e).aceitaLetra).join('') === '111000' && nova('esperando-letra', 'letra').aceitaLetra && !nova('pronta', 'montar').aceitaLetra);
+teste('Música nova: depois de um erro dá para mandar outra letra, em qualquer etapa', ['separar', 'letra', 'notas', 'montar'].every((e) => nova('erro', e).aceitaLetra));
 teste('Música nova: erro mostra o motivo e a etapa que falhou', (({ frase, tentar, etapas }) => tentar && frase === 'Parou: sem internet' && etapas.map((e) => e.estado).join() === 'feita,falhou,,,,')(nova('erro', 'separar', { erro: 'sem internet' })));
 teste('Música nova: porcentagem fica entre 0 e 100, e sem número a barra corre solta', nova('andando', 'baixar', { porcento: 140 }).porcento === 100 && nova('andando', 'baixar').porcento === null && nova('andando', 'baixar', { porcento: 0 }).porcento === 0);
 teste('Música nova: pronta marca todas as etapas', nova('pronta', 'montar').etapas.every((e) => e.estado === 'feita'));
