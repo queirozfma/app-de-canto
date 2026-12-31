@@ -37,3 +37,17 @@ O corte ficou em 12%, no meio do vão. Falta saber como se sai com muitas letras
 ## Falta
 - Rodar uma fila de verdade, com download e placa de vídeo.
 - Medir se usar mais núcleos acelera o Whisper no processador. A medição parou porque o PC voltou a ser usado.
+
+# Abrir música e pontos (31/12/2026)
+
+## Abrir sem travar
+- A música anterior sai da memória antes de a próxima ser aberta, e o texto do arquivo é apagado depois de lido (`musica-som.js`, também usado pela Batalha).
+- O texto do som e a escala das músicas sem notas são processados em pedaços, com a tela livre entre eles. Beat Triton: de 1,28 s de tela parada para cerca de 0,1 s.
+- Conferido com oito músicas seguidas: a memória oscila entre 570 e 1.150 MB e volta, sem acumular.
+
+## Pontos
+- As regras são as da Batalha, sem turbo nem trecho em dobro: Perfeito 100, Bom 60, e multiplicador x2, x3 e x4 com 4, 10 e 20 acertos seguidos.
+- Só conta a voz que o karaokê já considera "no tom". Silêncio e voz 2 semitons fora deram zero com voz falsa.
+- Música sem notas: cada 0,8 s de voz vale como uma nota da escala, e respirar não quebra a sequência.
+- A "% no tom" continua a mesma conta de antes.
+- Falta conferir com microfone de verdade.
