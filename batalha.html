@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- connect-src 'none': a página fica proibida de enviar qualquer coisa pela internet. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'self' file: 'unsafe-inline'; style-src 'self' file: 'unsafe-inline'">
+<title>Batalha de karaokê</title>
+<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="batalha.css">
+<script src="tema.js"></script>
+</head>
+<body>
+<header class="topo"><nav></nav><div class="visor"><h1>Batalha de karaokê</h1></div></header>
+<main id="preparo">
+  <section class="janela passo"><h2 class="barraTitulo">1. Jogadores</h2>
+    <div class="dupla">
+      <div class="jogador um"><label>Nome <input type="text" id="nome0" maxlength="16" value="Jogador 1"></label><label>Nível <select id="nivel0"></select></label></div>
+      <div class="jogador dois"><label>Nome <input type="text" id="nome1" maxlength="16" value="Jogador 2"></label><label>Nível <select id="nivel1"></select></label></div>
+    </div>
+  </section>
+  <section class="janela passo"><h2 class="barraTitulo">2. Música</h2>
+    <div class="campos"><label>Música <select id="musica"></select></label>
+      <label>Duração <select id="duracao"><option value="90">1 min e meio</option><option value="150">2 min e meio</option><option value="0">inteira</option></select></label>
+      <label>Volume <input type="range" id="volume" min="0" max="100" value="80"></label>
+      <label><input type="checkbox" id="guia"> Tocar a voz original</label></div>
+  </section>
+  <section class="janela passo"><h2 class="barraTitulo">3. Microfones</h2>
+    <div class="campos"><button id="procurar">Procurar microfones</button><label>Ligação <select id="modo"></select></label>
+      <label id="rotuloAparelho0">Aparelho <select id="aparelho0"></select></label><label id="rotuloAparelho1">Aparelho do jogador 2 <select id="aparelho1"></select></label>
+      <label id="rotuloTrocar"><input type="checkbox" id="trocar"> Trocar os lados</label>
+      <label>Atraso da caixa de som <input type="range" id="atraso" min="0" max="500" step="10" value="0"> <span id="atrasoTexto"></span></label></div>
+    <div class="dupla medidores">
+      <div class="jogador um"><b id="medidorNome0"></b><div class="medidor" id="medidor0"><i></i><s></s></div><span id="medidorNota0"></span></div>
+      <div class="jogador dois"><b id="medidorNome1"></b><div class="medidor" id="medidor1"><i></i><s></s></div><span id="medidorNota1"></span></div>
+    </div>
+    <div class="campos"><button id="testar">Testar microfones</button><b id="passoDoTeste" role="status"></b></div>
+    <ul id="resultadoDoTeste"></ul>
+  </section>
+  <div class="campos"><button id="comecar" class="principal grande">Começar batalha</button><p id="aviso" role="status"></p></div>
+</main>
+<div id="jogo" hidden>
+  <canvas id="palco" role="img" aria-label="Palco da batalha: placar, notas e letra"></canvas>
+  <button id="parar">Parar</button>
+  <div id="fim" hidden><p id="fimTitulo"></p><div class="dupla" id="fimContas"></div><div class="campos"><button id="revanche" class="principal grande">Revanche</button><button id="outra" class="grande">Outra música</button></div></div>
+</div>
+<script src="motor.js"></script>
+<script src="musicas/lista.js"></script>
+<script src="musicas/batalha.js"></script>
+<script src="batalha.js"></script>
+<script src="batalha-mic.js"></script>
+<script src="batalha-palco.js"></script>
+<script src="batalha-tela.js"></script>
+</body>
+</html>

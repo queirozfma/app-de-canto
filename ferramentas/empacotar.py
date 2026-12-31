@@ -21,6 +21,17 @@ def gravar(arquivo, texto):
     os.replace(novo, arquivo)
 
 
+def anotar_batalha(pasta: pathlib.Path, id_: str, notas: str) -> None:
+    """Guarda em batalha.js quantas notas a música tem, para a Batalha mostrar primeiro as que dão para pontuar."""
+    arquivo = pasta / "batalha.js"
+    try:
+        contas = json.loads(arquivo.read_text(encoding="utf-8").partition("=")[2].rstrip().rstrip(";"))
+    except (OSError, ValueError):
+        contas = {}
+    contas[id_] = len(re.findall(r"^[:*R] ", notas, re.M))
+    gravar(arquivo, f"window.BATALHA={json.dumps(contas)};")
+
+
 if len(sys.argv) > 2:
     id_, nome, som, voz, notas = sys.argv[2:7]
     b64 = lambda p: base64.b64encode(pathlib.Path(p).read_bytes()).decode()
@@ -32,9 +43,11 @@ if len(sys.argv) > 2:
     gravar(pasta / f"{id_}.js",
            f"(window.MUSICAS=window.MUSICAS||{{}})[{json.dumps(id_)}]={json.dumps(dados, ensure_ascii=False)};")
 
+    anotar_batalha(pasta, id_, dados.get("notas", ""))
+
 lista = []
 for arq in sorted(pasta.glob("*.js")):
-    if arq.name == "lista.js":
+    if arq.name in ("lista.js", "batalha.js"):
         continue
     with open(arq, encoding="utf-8") as f:
         achado = re.search(r'"?nome"?:\s*("(?:[^"\\]|\\.)*")', f.read(2000))
