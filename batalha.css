@@ -21,8 +21,11 @@
 .grande { font-size: 1.3rem; padding: 10px 26px; }
 #jogo { position: fixed; inset: 0; z-index: 5; background: #0b0d14; color: #f4f6fb; }
 #palco { display: block; width: 100%; height: 100%; }
-#parar { position: absolute; left: 8px; bottom: 8px; font-size: .8rem; opacity: .5; }
-#parar:hover, #parar:focus-visible { opacity: 1; }
+#cantoDoJogo { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 8px; }
+#cantoDoJogo button { font-size: .8rem; opacity: .6; }
+#cantoDoJogo button:is(:hover, :focus-visible) { opacity: 1; }
+.ajuda::before { content: ''; display: inline-block; width: .7em; height: .7em; margin-right: .5em; border-radius: 50%; border: 2px solid currentColor; }
+.ajuda[aria-pressed=true]::before { background: #4be08a; border-color: #4be08a; }
 #fim { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 24px; background: #0b0d14ee; }
 #fimTitulo { margin: 0; font-size: clamp(2.4rem, 8vw, 6rem); font-weight: 800; text-align: center; overflow-wrap: anywhere; }
 #fimContas { width: min(1000px, 94vw); }

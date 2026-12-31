@@ -7,15 +7,16 @@ let calibragem = { chave: '', ...PADRAO }; // medidas do último teste, válidas
 let musica = null;   // { id, nome, som, voz, melodia } decodificada
 let entrada = null;  // microfones abertos
 let jogo = null;     // partida em andamento
+let ajudaLigada = true; // a mesma para os dois jogadores
 let vez = 0;         // muda a cada início ou parada: o que ficou esperando antes disso desiste
 
 function avisar(escrito, erro = false) { $('aviso').textContent = escrito; $('aviso').className = erro ? 'erro' : ''; }
 
 // ---------- Escolhas ----------
-const CAMPOS = ['nome0', 'nome1', 'nivel0', 'nivel1', 'ajuda0', 'ajuda1', 'musica', 'duracao', 'volume', 'modo', 'aparelho0', 'aparelho1'];
+const CAMPOS = ['nome0', 'nome1', 'nivel0', 'nivel1', 'musica', 'duracao', 'volume', 'modo', 'aparelho0', 'aparelho1'];
 function guardarEscolhas() {
   const tudo = Object.fromEntries(CAMPOS.map((id) => [id, $(id).value]));
-  try { localStorage.setItem(GUARDADO, JSON.stringify({ ...tudo, trocar: $('trocar').checked, guia: $('guia').checked, calibragem })); } catch { /* vale só nesta vez */ }
+  try { localStorage.setItem(GUARDADO, JSON.stringify({ ...tudo, trocar: $('trocar').checked, guia: $('guia').checked, ajuda: ajudaLigada, calibragem })); } catch { /* vale só nesta vez */ }
 }
 function lerEscolhas() { try { return JSON.parse(localStorage.getItem(GUARDADO)) || {}; } catch { return {}; } }
 const lerAtraso = () => { try { return Number(localStorage.getItem('canto-atraso') || 0); } catch { return 0; } };
@@ -30,6 +31,12 @@ function listarMusicas() {
   const grupo = (rotulo, musicas) => { const g = document.createElement('optgroup'); g.label = rotulo; g.append(...musicas.map((m) => { const o = document.createElement('option'); o.value = m.id; o.textContent = nome(m); return o; })); return g; };
   const boas = lista.filter((m) => !(contas[m.id] < 60)), poucas = lista.filter((m) => contas[m.id] < 60 && contas[m.id] >= 10);
   $('musica').replaceChildren(...[grupo('Boas para batalha', boas), grupo('Com poucas notas', poucas)].filter((g) => g.children.length));
+}
+/** Vale na hora, mesmo no meio da partida, e sempre para os dois. */
+function mudarAjuda(ligada) {
+  ajudaLigada = ligada;
+  for (const b of document.querySelectorAll('.ajuda')) { b.textContent = 'Ajuda: ' + (ligada ? 'ligada' : 'desligada'); b.setAttribute('aria-pressed', ligada); }
+  if (jogo) for (const j of jogo.jogadores) j.ajuda = ligada ? 'ligada' : 'desligada';
 }
 const nomeDe = (i) => $('nome' + i).value.trim() || 'Jogador ' + (i + 1);
 const escolhaDeMic = () => ({ modo: $('modo').value, aparelhos: [$('aparelho0').value, $('aparelho1').value], trocar: $('trocar').checked && $('modo').value !== 'turnos' });
@@ -230,7 +237,7 @@ async function comecar() {
 function montarJogo(m) {
   const turnos = $('modo').value === 'turnos', blocos = montarBlocos(m.melodia, { turnos, ate: Number($('duracao').value) || Infinity }).filter((b) => b.fim <= m.som.duration), fatores = fatoresJustos(blocos);
   const ini = Math.max(0, blocos[0].inicio - 4), fim = Math.min(m.som.duration, blocos[blocos.length - 1].fim + 2), zero = entrada.ctx.currentTime + 3.2;
-  const jogadores = [0, 1].map((i) => criarJogador({ nome: nomeDe(i), nivel: $('nivel' + i).value, ajuda: $('ajuda' + i).value, lado: i, fator: fatores[i] }));
+  const jogadores = [0, 1].map((i) => criarJogador({ nome: nomeDe(i), nivel: $('nivel' + i).value, ajuda: ajudaLigada ? 'ligada' : 'desligada', lado: i, fator: fatores[i] }));
   jogo = { melodia: m.melodia, blocos, turnos, jogadores, faixa: faixaDaPista(blocos), ini, fim, zero, mostrados: [0, 0], rastros: [[], []], flashes: [[], []], subiu: [0, 0], faixaDoMeio: null, naFrente: null, atraso: lerAtraso(), medidas: medidas() };
   jogo.fontes = tocarTrecho(entrada.ctx, m, ini, zero, volumeDaMusica());
   $('fim').hidden = true;
@@ -310,14 +317,14 @@ function terminar(j) {
 // ---------- Botões ----------
 function iniciarTela() {
   for (const i of [0, 1]) encher('nivel' + i, Object.entries(NIVEIS).map(([id, n]) => [id, n.nome]));
-  for (const i of [0, 1]) encher('ajuda' + i, Object.entries(AJUDAS).map(([id, a]) => [id, a.nome]));
   encher('modo', Object.entries(MODOS));
   listarMusicas();
   const antes = lerEscolhas();
-  for (const i of [0, 1]) { $('nivel' + i).value = 'normal'; $('ajuda' + i).value = 'leve'; }
+  for (const i of [0, 1]) $('nivel' + i).value = 'normal';
   for (const id of CAMPOS) if (antes[id] !== undefined && !(id.startsWith('aparelho')) && ($(id).tagName !== 'SELECT' || [...$(id).options].some((o) => o.value === antes[id]))) $(id).value = antes[id];
   $('trocar').checked = !!antes.trocar;
   $('guia').checked = !!antes.guia;
+  mudarAjuda(antes.ajuda !== false);
   if (antes.calibragem && antes.calibragem.pisos) calibragem = antes.calibragem;
   $('atraso').value = lerAtraso();
   mostrarLigacao();
@@ -335,6 +342,7 @@ async function reencontrar(antes) {
 }
 for (const id of [...CAMPOS, 'trocar', 'guia']) $(id).addEventListener('change', () => { mostrarLigacao(); guardarEscolhas(); });
 $('atraso').oninput = () => { try { localStorage.setItem('canto-atraso', $('atraso').value); if ($('atraso').value === '0') localStorage.removeItem('canto-atraso'); } catch { /* vale só nesta vez */ } mostrarLigacao(); };
+for (const b of document.querySelectorAll('.ajuda')) b.onclick = () => { mudarAjuda(!ajudaLigada); guardarEscolhas(); b.blur(); };
 $('procurar').onclick = procurar;
 $('testar').onclick = testar;
 $('comecar').onclick = $('revanche').onclick = comecar;

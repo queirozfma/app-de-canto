@@ -5,11 +5,10 @@
 const NIVEIS = { facil: { nome: 'Fácil', folga: 1.5 }, normal: { nome: 'Normal', folga: 1 }, dificil: { nome: 'Difícil', folga: 0.5 } }; // semitons que a voz pode errar
 // Ajuda de mira: a voz não muda, só o ponto dela. ima: até quantos semitons a nota puxa. cedo e tarde: segundos de folga na entrada e na saída.
 // falha: silêncio curto depois de um acerto que não quebra a nota.
-const ERRO_MAXIMO = 1.8; // semitons: mais longe que isso a voz não conta, nem com a ajuda forte no nível fácil
+const ERRO_MAXIMO = 1.8; // semitons: mais longe que isso a voz não conta, nem com a ajuda no nível fácil
 const AJUDAS = {
-  desligada: { nome: 'Desligada', ima: 0, curva: 0, cedo: 0, tarde: 0, falha: 0 },
-  leve: { nome: 'Leve', ima: 2, curva: 1, cedo: 0.06, tarde: 0.12, falha: 0.12 },
-  forte: { nome: 'Forte', ima: 2.5, curva: 1.5, cedo: 0.1, tarde: 0.2, falha: 0.2 },
+  desligada: { ima: 0, curva: 0, cedo: 0, tarde: 0, falha: 0 },
+  ligada: { ima: 2.5, curva: 1.5, cedo: 0.08, tarde: 0.15, falha: 0.15 },
 };
 // Cortes folgados: as notas das músicas prontas são automáticas, e a própria voz original fica só 61% a 71% do tempo dentro delas.
 const JULGAMENTOS = [{ nome: 'Perfeito', desde: 0.55, pontos: 100, energia: 0.08 }, { nome: 'Bom', desde: 0.22, pontos: 60, energia: 0.03 }, { nome: 'Passou', desde: 0, pontos: 0, energia: 0 }];

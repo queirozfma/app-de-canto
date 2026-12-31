@@ -45,12 +45,12 @@ for (const nivel of Object.keys(NIVEIS)) for (const ajuda of Object.keys(AJUDAS)
   const [boa, media, ruim] = ['boa', 'media', 'ruim'].map((v) => pontosDaVoz(v, ajuda, nivel));
   teste(`Ajuda ${ajuda}, nível ${nivel}: a voz boa ganha da média, e a média da ruim`, boa > media * 1.1 && media > ruim * 1.5, [boa, media, ruim].join(' > '));
 }
-teste('Ajuda sobe a voz média', pontosDaVoz('media', 'desligada') * 1.2 < pontosDaVoz('media', 'leve') && pontosDaVoz('media', 'leve') <= pontosDaVoz('media', 'forte'));
+teste('Ajuda sobe a voz média', pontosDaVoz('media', 'desligada') * 2 < pontosDaVoz('media', 'ligada'));
 teste('Ajuda não dá ponto a silêncio nem a voz bem fora do tom', Object.keys(AJUDAS).every((ajuda) => jogar(() => null, {}, { ajuda }).j.pontos === 0 && jogar((n) => n.midi + 2.6, {}, { ajuda, nivel: 'facil' }).j.contas.Perfeito === 0 && jogar(() => 69.5, {}, { ajuda }).j.pontos === 0));
-teste('Ímã: puxa muito de perto, pouco de longe e nada fora do alcance', puxar(0.4, AJUDAS.leve) < 0.1 && puxar(1.9, AJUDAS.leve) > 1.7 && puxar(3, AJUDAS.forte) === 3 && puxar(-1, AJUDAS.leve) === -0.5 && puxar(1, AJUDAS.desligada) === 1);
+teste('Ímã: puxa muito de perto, pouco de longe e nada fora do alcance', puxar(0.4, AJUDAS.ligada) < 0.1 && puxar(2.4, AJUDAS.ligada) > 2.2 && puxar(3, AJUDAS.ligada) === 3 && puxar(-1, AJUDAS.ligada) < 0 && puxar(1, AJUDAS.desligada) === 1);
 const atrasada = (ajuda) => jogar((n, t) => { const antes = musica.notas[musica.notas.indexOf(n) - 1]; return t - n.inicio < 0.12 ? (antes ? antes.midi : null) : n.midi; }, {}, { ajuda });
-teste('Entrada um pouco atrasada não derruba nada', atrasada('leve').j.contas.Perfeito === atrasada('leve').blocos.length);
-teste('Falha curta da leitura não quebra a nota', (() => { const cortada = (ajuda) => jogar((n, t) => (Math.floor(t * 10) % 2 ? null : n.midi), {}, { ajuda }).j.contas.Perfeito; return cortada('leve') > cortada('desligada'); })());
+teste('Entrada um pouco atrasada não derruba nada', atrasada('ligada').j.contas.Perfeito === atrasada('ligada').blocos.length);
+teste('Falha curta da leitura não quebra a nota', (() => { const cortada = (ajuda) => jogar((n, t) => (Math.floor(t * 10) % 2 ? null : n.midi), {}, { ajuda }).j.contas.Perfeito; return cortada('ligada') > cortada('desligada'); })());
 teste('Todo bloco é julgado uma vez só, com qualquer ajuda', Object.keys(AJUDAS).every((ajuda) => { const r = jogar((n) => n.midi, {}, { ajuda }); return r.saiu.length === r.blocos.length && new Set(r.saiu.map((x) => x.bloco)).size === r.blocos.length; }));
 
 const turnos = jogar((n) => n.midi, { turnos: true });
