@@ -36,15 +36,25 @@ acompanharFrase(0.1);
 teste('Recomeçar limpa o retorno', retorno.nota === null && retorno.frase === -1);
 
 // ---------- Pôr música nova ----------
-const nova = (situacao, etapa, mais = {}) => painelNova({ situacao, etapa, porcento: null, avisos: [], ...mais });
-teste('Música nova: sem nada em andamento, dá para começar', painelNova(null).livre && nova('vazio').livre && !nova('vazio').parar && !nova('vazio').descartar);
-teste('Música nova: andando, só dá para parar ou descartar', (({ livre, parar, descartar, tentar }) => !livre && parar && descartar && !tentar)(nova('andando', 'separar')));
-teste('Música nova: esperando a letra não há o que parar', !nova('esperando-letra', 'letra').parar && nova('esperando-letra', 'letra').descartar);
-teste('Música nova: letra só é aceita antes da etapa da letra', ['baixar', 'separar', 'transcrever', 'letra', 'notas', 'montar'].map((e) => +nova('andando', e).aceitaLetra).join('') === '111000' && nova('esperando-letra', 'letra').aceitaLetra && !nova('pronta', 'montar').aceitaLetra);
-teste('Música nova: depois de um erro dá para mandar outra letra, em qualquer etapa', ['separar', 'letra', 'notas', 'montar'].every((e) => nova('erro', e).aceitaLetra));
-teste('Música nova: erro mostra o motivo e a etapa que falhou', (({ frase, tentar, etapas }) => tentar && frase === 'Parou: sem internet' && etapas.map((e) => e.estado).join() === 'feita,falhou,,,,')(nova('erro', 'separar', { erro: 'sem internet' })));
-teste('Música nova: porcentagem fica entre 0 e 100, e sem número a barra corre solta', nova('andando', 'baixar', { porcento: 140 }).porcento === 100 && nova('andando', 'baixar').porcento === null && nova('andando', 'baixar', { porcento: 0 }).porcento === 0);
-teste('Música nova: pronta marca todas as etapas', nova('pronta', 'montar').etapas.every((e) => e.estado === 'feita'));
-teste('Música nova: pede o link e a autorização', faltaNaNova({ link: ' ', autorizado: true }).campo === 'link' && faltaNaNova({ link: 'x', autorizado: false }).campo === 'autorizado' && faltaNaNova({ link: 'x', autorizado: true }) === null);
+const YT = (x) => 'https://youtu.be/' + x.repeat(11), CIFRA = (x) => 'https://www.cifraclub.com.br/banda/' + x + '/';
+const links = (linhas) => linhas.map((l) => l.link.slice(-1) + '|' + l.cifra.slice(-2, -1)).join();
+teste('Tabela: cola duas colunas de planilha', links(lerColagem(`${YT('A')}\t${CIFRA('a')}\r\n${YT('B')}\t\r\n${YT('C')}\t${CIFRA('c')}\r\n`)) === 'A|a,B|,C|c');
+teste('Tabela: cola "1 - link - link" e pula cabeçalho e linha vazia', links(lerColagem(`Música - link yt - link cifra\n\n1 - ${YT('A')} - ${CIFRA('a')}\n2 - ${YT('B')}`)) === 'A|a,B|');
+teste('Tabela: link sem https:// ganha o começo', lerColagem('www.youtube.com/watch?v=AAAAAAAAAAA\ncifraclub.com.br/banda/x/').map((l) => l.link + l.cifra).join() === 'https://www.youtube.com/watch?v=AAAAAAAAAAA,https://cifraclub.com.br/banda/x/');
+teste('Tabela: link estranho entra na linha, para o programa recusar', lerColagem('https://golpe.com/x\n' + YT('A'))[0].link === 'https://golpe.com/x');
+teste('Tabela: um link só segue o caminho normal de colar', !ehColagemDeTabela(YT('A') + '\n') && ehColagemDeTabela(YT('A') + '\n' + YT('B')) && ehColagemDeTabela(YT('A') + ' ' + CIFRA('a')));
+
+const comecando = comLinhaVazia([]), coladas = colarNaTabela(comecando, 0, lerColagem(YT('A') + '\n' + YT('B')));
+teste('Tabela: sempre sobra uma linha vazia no fim, e só uma', comecando.length === 1 && links(coladas) === 'A|,B|,|' && comLinhaVazia([...coladas, novoRascunho()]).length === 3);
+teste('Tabela: colar só as cifras preenche ao lado, sem desalinhar na célula vazia', links(colarNaTabela([novoRascunho({ link: YT('A') }), novoRascunho({ link: YT('B') }), novoRascunho({ link: YT('C') })], 0, lerColagem(`${CIFRA('a')}\n\n${CIFRA('c')}`))) === 'A|a,B|,C|c,|');
+teste('Tabela: colar no meio não apaga as linhas de baixo', links(colarNaTabela(coladas, 0, lerColagem(YT('C') + '\n' + YT('D')))) === 'C|,D|,B|,|');
+teste('Tabela: link trocado perde a autorização, e link colado nunca vem autorizado', !colarNaTabela([novoRascunho({ link: YT('A'), autorizado: true })], 0, lerColagem(YT('B') + '\n' + YT('C'))).some((r) => r.autorizado));
+
+const linha = (situacao, mais = {}) => ({ situacao, etapa: '', porcento: null, erro: '', id: '', avisos: [], ...mais }), filaCom = (rodando, ...situacoes) => ({ rodando, linhas: situacoes.map((s) => linha(s)) });
+teste('Fila: cada situação tem o seu texto', [linha('esperando'), linha('andando', { etapa: 'baixar', porcento: 41.6 }), linha('andando', { etapa: 'separar' }), linha('pronta'), linha('erro', { erro: 'sem internet' })].map((l) => linhaDaFila(l).texto).join('|') === 'esperando|baixando 42%|separando a voz...|pronta|erro: sem internet');
+teste('Fila: porcentagem fica entre 0 e 100', linhaDaFila(linha('andando', { etapa: 'baixar', porcento: 140 })).texto === 'baixando 100%');
+teste('Fila: tentar só no erro, cantar só na pronta, e a que anda não sai', ['esperando', 'andando', 'pronta', 'erro'].map((s) => linhaDaFila(linha(s))).map((p) => +p.tentar + '' + +p.cantar + +p.tirar).join() === '001,000,011,101');
+teste('Fila: o botão faz o que cabe na hora', [botaoDaFila(filaCom(false), comecando), botaoDaFila(filaCom(true, 'andando'), comecando), botaoDaFila(filaCom(true, 'andando'), coladas), botaoDaFila(filaCom(false, 'esperando'), comecando), botaoDaFila(filaCom(false, 'erro', 'erro'), comecando)].map((b) => b.texto).join('|') === 'Baixar e preparar||Pôr na fila|Continuar|Tentar de novo as que pararam');
+teste('Fila: o cabeçalho conta quantas faltam', [filaCom(true, 'pronta', 'andando', 'esperando'), filaCom(true, 'andando'), filaCom(false, 'esperando'), filaCom(false, 'erro'), filaCom(false, 'pronta')].map(textoDoCabecalho).join('|') === 'Preparando: faltam 2|Preparando: falta 1|Músicas novas: fila parada|Músicas novas: 1 com erro|Pôr música nova');
 
 document.getElementById('total').textContent = `${certos} de ${todos} passaram.`;

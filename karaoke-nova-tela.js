@@ -1,86 +1,188 @@
-// Karaokê: a janela "Pôr música nova". A página não usa a internet: ela pede, e o App de Canto.exe baixa e prepara.
+// Karaokê: a janela "Pôr música nova", uma tabela com uma música por linha. A página não usa a internet: ela pede, e o App de Canto.exe baixa e prepara.
 // Tudo o que vem do programa entra com textContent, porque o título é escrito por quem publicou o vídeo.
 'use strict';
 
-let musicaNova = null;       // última mensagem {tipo:'musica-nova'} do programa
-let vimosPreparar = false;   // só abre sozinha a música que ficou pronta com esta tela aberta
-let prontaNaoVista = false;  // ficou pronta enquanto a pessoa fazia outra coisa
-let letraEsperando = '';     // letra colada antes de começar: vai depois que o programa aceitar o pedido
+const RASCUNHOS_GUARDADOS = 'canto-tabela';
+let fila = { rodando: false, parando: false, linhas: [] }; // última mensagem {tipo:'fila'} do programa
+let rascunhos = comLinhaVazia(lerRascunhos());             // linhas ainda não enviadas ao programa
+let colandoEm = null;                                      // de quem é a letra da caixa: {video} ou {rascunho}
 const pedirAoPrograma = (pedido) => { if (PROGRAMA) window.chrome.webview.postMessage(pedido); };
 
-function mostrarNova() {
-  const e = musicaNova, p = painelNova(e);
-  $('novaAbrir').textContent = botaoNova(e, prontaNaoVista);
-  for (const id of ['novaLink', 'novaCifra', 'novaNome', 'novaAutorizado']) $(id).disabled = !PROGRAMA || !p.livre;
-  $('novaComecar').hidden = !p.livre;
+// Trocar de tela ou fechar o app não pode apagar os links já colados. A autorização não é guardada: marca-se na hora.
+function lerRascunhos() {
+  try { return JSON.parse(localStorage.getItem(RASCUNHOS_GUARDADOS) || '[]').map(({ link, cifra, letra }) => novoRascunho({ link: String(link || ''), cifra: String(cifra || ''), letra: String(letra || '') })); } catch { return []; }
+}
+function guardarRascunhos() {
+  const cheios = rascunhos.filter((r) => !rascunhoVazio(r)).map(({ link, cifra, letra }) => ({ link, cifra, letra }));
+  try { localStorage.setItem(RASCUNHOS_GUARDADOS, JSON.stringify(cheios)); } catch { /* sem espaço: valem só enquanto esta tela estiver aberta */ }
+}
+
+// ---------- Desenho ----------
+const celula = (...dentro) => { const td = document.createElement('td'); td.append(...dentro); return td; };
+function botaoDeLinha(texto, rotulo, aoClicar) {
+  const b = document.createElement('button');
+  b.textContent = texto;
+  b.setAttribute('aria-label', rotulo);
+  b.onclick = aoClicar;
+  return b;
+}
+function pedaco(classe, texto) {
+  const e = document.createElement('div');
+  e.className = classe;
+  e.textContent = texto;
+  return e;
+}
+
+function linhaDoPrograma(l, i) {
+  const tr = document.createElement('tr'), n = i + 1, p = linhaDaFila(l), nome = l.nome || l.link;
+  tr.className = l.situacao + (colandoEm && colandoEm.video === l.video ? ' escolhida' : '');
+  const situacao = celula(pedaco(p.tentar ? 'motivo' : 'situacao', p.texto));
+  if (l.situacao === 'andando' && l.detalhe) situacao.append(pedaco('numero', l.detalhe));
+  if (l.avisos.length) situacao.append(pedaco('avisos', l.avisos.join(' ')));
+  if (p.cantar) situacao.append(botaoDeLinha('Cantar', 'Cantar ' + nome, () => cantarNova(l.id)));
+  if (p.tentar) situacao.append(botaoDeLinha('Tentar de novo', 'Tentar de novo ' + nome, () => { if (podeComecar()) pedirAoPrograma({ tipo: 'tentar', video: l.video }); }));
+  tr.append(celula(pedaco('numero', n)), celula(nome), celula(l.cifra.replace('https://www.', '')),
+    celula(botaoDeLinha(l.temLetra ? 'Trocar letra' : 'Colar letra', 'Colar a letra da linha ' + n, () => abrirLetra({ video: l.video }))), celula('✓'), situacao,
+    celula(...(p.tirar ? [botaoDeLinha('✕', 'Tirar a linha ' + n + ' da tabela', () => tirarDaFila(l))] : [])));
+  return tr;
+}
+
+function linhaDeRascunho(r, i) {
+  const tr = document.createElement('tr'), n = fila.linhas.length + i + 1;
+  tr.className = colandoEm && colandoEm.rascunho === r.rascunho ? 'escolhida' : '';
+  const autorizado = Object.assign(document.createElement('input'), { type: 'checkbox', checked: r.autorizado, disabled: !PROGRAMA });
+  autorizado.setAttribute('aria-label', 'Tenho autorização para baixar o áudio da linha ' + n);
+  autorizado.onchange = () => { r.autorizado = autorizado.checked; };
+  const campo = (qual, rotulo) => {
+    const e = Object.assign(document.createElement('input'), { type: 'text', maxLength: 500, spellcheck: false, autocomplete: 'off', value: r[qual], disabled: !PROGRAMA });
+    e.setAttribute('aria-label', rotulo + ' da linha ' + n);
+    e.dataset.onde = r.rascunho + qual;
+    e.oninput = () => {
+      r[qual] = e.value;
+      if (qual === 'link') r.autorizado = autorizado.checked = false; // a autorização vale para um áudio só
+      if (comLinhaVazia(rascunhos).length !== rascunhos.length) { rascunhos = comLinhaVazia(rascunhos); mostrarRascunhos(); }
+      guardarRascunhos();
+      mostrarBotoes();
+    };
+    e.onpaste = (ev) => colarLinhas(ev, rascunhos.indexOf(r));
+    return e;
+  };
+  const letra = botaoDeLinha(r.letra ? 'Trocar letra' : 'Colar letra', 'Colar a letra da linha ' + n, () => abrirLetra({ rascunho: r.rascunho }));
+  letra.disabled = !PROGRAMA;
+  tr.append(celula(pedaco('numero', n)), celula(campo('link', 'Link do YouTube')), celula(campo('cifra', 'Link do Cifra Club')), celula(letra), celula(autorizado), celula(pedaco('motivo', r.motivo)),
+    celula(...(rascunhoVazio(r) ? [] : [botaoDeLinha('✕', 'Tirar a linha ' + n + ' da tabela', () => trocarRascunhos(rascunhos.filter((o) => o !== r)))])));
+  return tr;
+}
+
+// Refazer as linhas tiraria o cursor de quem está digitando, então o foco e a posição voltam para o mesmo campo.
+function mostrarRascunhos() {
+  const a = document.activeElement, onde = a && a.dataset.onde, posicao = onde && [a.selectionStart, a.selectionEnd];
+  $('novaRascunhos').replaceChildren(...rascunhos.map(linhaDeRascunho));
+  const mesmo = onde && $('novaRascunhos').querySelector('[data-onde="' + onde + '"]');
+  if (mesmo) { mesmo.focus(); mesmo.setSelectionRange(...posicao); }
+}
+let filaDesenhada = '';
+function mostrarFila() {
+  const agora = JSON.stringify([fila.linhas, colandoEm]);
+  if (agora === filaDesenhada) return;
+  filaDesenhada = agora;
+  const foco = $('novaFila').contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
+  $('novaFila').replaceChildren(...fila.linhas.map(linhaDoPrograma));
+  if (foco) [...$('novaFila').querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === foco)?.focus();
+}
+function mostrarBotoes() {
+  const { texto } = botaoDaFila(fila, rascunhos);
+  $('novaAbrir').textContent = textoDoCabecalho(fila);
+  $('novaComecar').textContent = texto;
+  $('novaComecar').hidden = !texto;
   $('novaComecar').disabled = !PROGRAMA;
-  $('novaLetra').disabled = !PROGRAMA || !(p.livre || p.aceitaLetra);
-  $('novaUsarLetra').hidden = !p.aceitaLetra;
-  $('novaAutomatica').hidden = !(e && e.situacao === 'esperando-letra');
-  $('novaVerCifra').hidden = !p.cifra;
-  $('novaTentar').hidden = !p.tentar;
-  $('novaParar').hidden = !p.parar;
-  $('novaDescartar').hidden = !p.descartar;
-  $('novaCantar').hidden = !p.pronta;
-  $('novaPesado').hidden = !p.rodando;
-  $('novaAndamento').hidden = !e || e.situacao === 'vazio';
-  $('novaTitulo').textContent = (e && e.nome) || '';
-  $('novaFrase').textContent = p.frase;
-  $('novaFrase').className = p.tentar ? 'erro' : '';
-  $('novaTemLetra').hidden = !(p.aceitaLetra && e.temLetra);
-  $('novaBarra').hidden = !p.rodando || e.situacao === 'esperando-letra';
-  if (p.porcento === null) $('novaBarra').removeAttribute('value'); else $('novaBarra').value = p.porcento;
-  $('novaEtapas').replaceChildren(...p.etapas.map(({ nome, estado }) => {
-    const li = document.createElement('li');
-    li.className = estado;
-    li.textContent = nome;
-    if (estado === 'agora') li.setAttribute('aria-current', 'step');
-    return li;
-  }));
-  $('novaAvisos').replaceChildren(...((e && e.avisos) || []).map((texto) => {
-    const li = document.createElement('li');
-    li.textContent = texto;
-    return li;
-  }));
+  $('novaParar').hidden = !fila.rodando;
+  $('novaParar').disabled = fila.parando;
+  $('novaPesado').hidden = !fila.rodando;
+}
+function mostrarNova() { mostrarFila(); mostrarRascunhos(); mostrarBotoes(); }
+function trocarRascunhos(novos) {
+  rascunhos = comLinhaVazia(novos);
+  if (colandoEm && colandoEm.rascunho && !rascunhos.some((r) => r.rascunho === colandoEm.rascunho)) fecharLetra();
+  guardarRascunhos();
+  mostrarNova();
+}
+const dizer = (texto) => { $('novaRecusa').textContent = texto; };
+
+// ---------- Tabela ----------
+function colarLinhas(ev, onde) {
+  const texto = ev.clipboardData.getData('text/plain');
+  if (!ehColagemDeTabela(texto)) return;
+  ev.preventDefault();
+  const coladas = lerColagem(texto);
+  dizer(coladas.length ? '' : 'Não achei links no que foi colado.');
+  if (coladas.length) trocarRascunhos(colarNaTabela(rascunhos, onde, coladas));
 }
 
-function recusarNova(campo, motivo) {
-  $('novaRecusa').textContent = motivo;
-  const onde = { link: 'novaLink', cifra: 'novaCifra', autorizado: 'novaAutorizado', letra: 'novaLetra' }[campo];
-  if (onde && !$(onde).disabled) $(onde).focus();
-}
-
-/** Alguém está cantando, corrigindo notas ou pondo letra: a música nova não pode atrapalhar. */
+/** Alguém está cantando, corrigindo notas ou pondo letra: o preparo não pode atrapalhar. */
 const ocupado = () => !!(sessao || edicao || letrando || $('cantar').disabled);
-
-function comecarNova() {
-  const pedido = { link: $('novaLink').value.trim(), cifra: $('novaCifra').value.trim(), nome: $('novaNome').value.trim(), autorizado: $('novaAutorizado').checked };
-  const falta = ocupado() ? { campo: '', motivo: 'Termine de cantar antes de começar.' } : faltaNaNova(pedido);
-  if (falta) { recusarNova(falta.campo, falta.motivo); return; }
-  recusarNova('', '');
-  letraEsperando = $('novaLetra').value.trim();
-  pedirAoPrograma({ tipo: 'comecar', ...pedido });
+function podeComecar() {
+  dizer(ocupado() ? 'Termine de cantar antes de começar.' : '');
+  return !ocupado();
 }
-function tentarNova() {
-  if (ocupado()) { recusarNova('', 'Termine de cantar antes de continuar.'); return; }
-  recusarNova('', '');
-  pedirAoPrograma({ tipo: 'tentar' });
+function comecarNova() {
+  const { pedido } = botaoDaFila(fila, rascunhos), linhas = rascunhos.filter((r) => !rascunhoVazio(r));
+  if (!podeComecar()) return;
+  if (pedido === 'tentar') { pedirAoPrograma({ tipo: 'tentar' }); return; }
+  if (!linhas.length && !quantas(fila, 'esperando')) { dizer('Cole pelo menos um link do YouTube.'); return; }
+  for (const r of linhas) r.motivo = '';
+  pedirAoPrograma({ tipo: 'comecar', linhas: linhas.map(({ rascunho, link, cifra, letra, autorizado }) => ({ rascunho, link: link.trim(), cifra: cifra.trim(), letra, autorizado })) });
+}
+function tirarDaFila(l) {
+  if (l.situacao !== 'pronta' && !confirm('Tirar esta música da fila? O que já foi baixado e separado se perde.')) return;
+  if (colandoEm && colandoEm.video === l.video) fecharLetra();
+  pedirAoPrograma({ tipo: 'tirar', video: l.video });
+}
+
+// ---------- Letra ----------
+const linhaDaLetra = () => colandoEm && (colandoEm.video ? fila.linhas.find((l) => l.video === colandoEm.video) : rascunhos.find((r) => r.rascunho === colandoEm.rascunho));
+function abrirLetra(deQuem) {
+  colandoEm = deQuem;
+  const l = linhaDaLetra(), n = deQuem.video ? fila.linhas.indexOf(l) + 1 : fila.linhas.length + rascunhos.indexOf(l) + 1;
+  $('novaColarTitulo').textContent = 'Letra da linha ' + n + (l.nome ? ': ' + l.nome : '');
+  $('novaLetra').value = l.letra || '';
+  $('novaVerCifra').hidden = !l.cifra.trim();
+  $('novaColar').hidden = false;
+  dizer('');
+  mostrarNova();
+  $('novaLetra').focus();
+  $('novaColar').scrollIntoView({ block: 'center' }); // com a tabela comprida, a caixa abriria fora da vista
+}
+function fecharLetra() {
+  colandoEm = null;
+  $('novaColar').hidden = true;
+  $('novaLetra').value = '';
+  mostrarNova();
 }
 function usarLetraColada() {
-  const texto = $('novaLetra').value.trim();
-  if (!texto) { recusarNova('', 'Cole a letra na caixa antes de usar.'); $('novaLetra').focus(); return; }
-  recusarNova('', '');
-  pedirAoPrograma({ tipo: 'letra', texto });
+  const texto = $('novaLetra').value.trim(), l = linhaDaLetra();
+  if (!l) { fecharLetra(); return; }
+  if (!texto && !colandoEm.rascunho) { dizer('Cole a letra na caixa antes de usar.'); $('novaLetra').focus(); return; }
+  if (colandoEm.rascunho) { l.letra = texto; fecharLetra(); trocarRascunhos(rascunhos); return; }
+  if (l.situacao === 'pronta' && !podeComecar()) return;
+  if (l.id && lerEdicao(l.id)) {
+    if (!confirm('Você já corrigiu esta música à mão. A letra nova só aparece se essas correções forem apagadas. Apagar?')) return;
+    try { localStorage.removeItem(chaveEdicao(l.id)); } catch { /* sem acesso às correções: a música abre com elas */ }
+  }
+  pedirAoPrograma({ tipo: 'letra', video: l.video, texto });
+  fecharLetra();
 }
 
 // ---------- Música pronta ----------
 function listarProntas() {
+  const escolhida = $('prontas').value;
   $('prontas').replaceChildren($('prontas').options[0], ...(window.LISTA || []).map(({ id, nome }) => {
     const o = document.createElement('option');
     o.value = id;
     o.textContent = nome.length > 40 ? nome.slice(0, 39) + '…' : nome;
     return o;
   }));
+  $('prontas').value = escolhida;
 }
 function recarregarLista() {
   return new Promise((ok, falha) => {
@@ -91,58 +193,58 @@ function recarregarLista() {
     document.head.append(s);
   });
 }
-async function cantarNova() {
-  if (ocupado()) { recusarNova('', 'Termine o que está fazendo antes de abrir a música nova.'); return; }
-  const { id } = musicaNova;
+async function cantarNova(id) {
+  if (ocupado()) { dizer('Termine o que está fazendo antes de abrir outra música.'); return; }
   $('nova').close();
   await abrirPronta(id);
 }
-async function ficouPronta() {
-  try { await recarregarLista(); } catch (e) { avisar('A música ficou pronta, mas ' + e.message + ' Feche e abra o app.', true); return; }
-  for (const id of ['novaLink', 'novaCifra', 'novaNome', 'novaLetra']) $(id).value = '';
-  $('novaAutorizado').checked = false;
-  prontaNaoVista = ocupado() && !$('nova').open;
-  mostrarNova();
-  // Com aviso na janela aberta, espera a pessoa ler; ocupada, não interrompe.
-  if (!ocupado() && !(musicaNova.avisos || []).length) await cantarNova();
-  else if (!ocupado() && !$('nova').open) avisar((musicaNova.nome || 'A música nova') + ' está pronta. Procure em Músicas prontas.');
+async function ficaramProntas(ids) {
+  for (const id of ids) if (window.MUSICAS) delete window.MUSICAS[id]; // refeita com outra letra: a versão da memória é a velha
+  try { await recarregarLista(); } catch (e) { avisar('Há música nova pronta, mas ' + e.message + ' Feche e abra o app.', true); return; }
+  if (!ocupado() && !$('nova').open) avisar(ids.length > 1 ? ids.length + ' músicas novas prontas. Procure em Músicas prontas.' : 'Música nova pronta. Procure em Músicas prontas.');
 }
 
+// ---------- Conversa com o programa ----------
+function receberFila(m) {
+  const antes = fila.linhas;
+  fila = m;
+  if (colandoEm && !linhaDaLetra()) fecharLetra();
+  mostrarFila();
+  mostrarBotoes();
+  if (antes.length !== m.linhas.length) mostrarRascunhos(); // a numeração delas vem depois da fila
+  const novas = m.linhas.filter((l) => l.situacao === 'pronta' && antes.some((a) => a.video === l.video && a.situacao !== 'pronta'));
+  if (novas.length) ficaramProntas(novas.map((l) => l.id));
+}
+function recusarLinha({ linha, motivo }) {
+  const r = rascunhos.find((o) => o.rascunho === linha);
+  if (r) { r.motivo = motivo; mostrarRascunhos(); } else dizer(motivo);
+}
 function ouvirPrograma({ data: m }) {
   if (!m || typeof m !== 'object') return;
-  if (m.tipo === 'musica-nova-recusada') { letraEsperando = ''; recusarNova(m.campo, m.motivo || 'O programa recusou o pedido.'); return; }
-  if (m.tipo !== 'musica-nova') return;
-  musicaNova = m;
-  const { rodando } = painelNova(m);
-  if (rodando && letraEsperando) { pedirAoPrograma({ tipo: 'letra', texto: letraEsperando }); letraEsperando = ''; }
-  mostrarNova();
-  if (m.situacao === 'pronta' && vimosPreparar) { vimosPreparar = false; ficouPronta(); }
-  if (rodando) vimosPreparar = true;
+  if (m.tipo === 'fila') receberFila(m);
+  else if (m.tipo === 'fila-aceita') trocarRascunhos(rascunhos.filter((r) => r.rascunho !== m.rascunho));
+  else if (m.tipo === 'fila-recusada') recusarLinha(m);
+  else if (m.tipo === 'musica-nova' || m.tipo === 'musica-nova-recusada') $('novaAntigo').hidden = false; // o .exe aberto é de antes da tabela
 }
 
 // ---------- Botões ----------
 $('novaAbrir').onclick = () => {
-  prontaNaoVista = false;
-  recusarNova('', '');
+  dizer('');
   $('novaSoPrograma').hidden = PROGRAMA;
   mostrarNova();
   $('nova').showModal();
   pedirAoPrograma({ tipo: 'estado' });
 };
 $('novaFechar').onclick = () => $('nova').close();
-$('novaLink').oninput = () => { $('novaAutorizado').checked = false; }; // a autorização vale para um áudio só
 $('novaComecar').onclick = comecarNova;
-$('novaTentar').onclick = tentarNova;
-$('novaUsarLetra').onclick = usarLetraColada;
-$('novaAutomatica').onclick = () => pedirAoPrograma({ tipo: 'letra', texto: '' });
-$('novaVerCifra').onclick = () => pedirAoPrograma({ tipo: 'abrirCifra' });
 $('novaParar').onclick = () => pedirAoPrograma({ tipo: 'parar' });
-$('novaDescartar').onclick = () => { if (confirm('Descartar esta música? O que já foi baixado e separado se perde.')) { letraEsperando = ''; pedirAoPrograma({ tipo: 'descartar' }); } };
-$('novaCantar').onclick = async () => { try { await recarregarLista(); } catch { /* a música abre mesmo sem a lista */ } cantarNova(); };
+$('novaUsarLetra').onclick = usarLetraColada;
+$('novaVerCifra').onclick = () => { const l = linhaDaLetra(); if (l) pedirAoPrograma({ tipo: 'abrirCifra', cifra: l.cifra }); };
+$('novaSairDaLetra').onclick = fecharLetra;
 
 listarProntas();
 if (PROGRAMA) {
   window.chrome.webview.addEventListener('message', ouvirPrograma);
-  pedirAoPrograma({ tipo: 'estado' }); // pode haver uma música em andamento desde antes desta tela
+  pedirAoPrograma({ tipo: 'estado' }); // pode haver fila em andamento desde antes desta tela
 }
 mostrarNova();

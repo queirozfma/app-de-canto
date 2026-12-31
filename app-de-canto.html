@@ -101,31 +101,19 @@
   <div class="barraTitulo"><h2 id="novaNomeDaJanela">Pôr música nova</h2><button id="novaFechar">Fechar</button></div>
   <div id="novaCorpo">
     <p id="novaSoPrograma" hidden>Isto só funciona no programa App de Canto, aberto pelo atalho da área de trabalho. O navegador não pode baixar nem preparar músicas.</p>
-    <label class="campo">Link da música no YouTube <input id="novaLink" type="text" maxlength="500" spellcheck="false" autocomplete="off"></label>
-    <label class="campo">Link do Cifra Club (opcional) <input id="novaCifra" type="text" maxlength="500" spellcheck="false" autocomplete="off"></label>
-    <label class="campo">Artista - Música (opcional; vazio usa o título do vídeo) <input id="novaNome" type="text" maxlength="120" autocomplete="off"></label>
-    <label><input id="novaAutorizado" type="checkbox"> Tenho autorização para baixar este áudio</label>
-    <div id="novaAndamento" hidden>
-      <b id="novaTitulo"></b>
-      <p id="novaFrase" role="status"></p>
-      <progress id="novaBarra" max="100" aria-label="Andamento da etapa"></progress>
-      <ol id="novaEtapas"></ol>
-      <ul id="novaAvisos"></ul>
-      <p id="novaPesado">O PC fica pesado até terminar. Melhor não cantar agora. Pode fechar esta janela: o preparo continua.</p>
+    <p id="novaAntigo" role="alert" hidden>O programa aberto ainda é o antigo. Feche o App de Canto e abra de novo para usar a tabela.</p>
+    <table id="novaTabela">
+      <thead><tr><th scope="col">Nº</th><th scope="col">Link do YouTube</th><th scope="col">Link do Cifra Club (opcional)</th><th scope="col">Letra</th><th scope="col" title="Tenho autorização para baixar este áudio">Tenho autorização</th><th scope="col">Situação</th><th scope="col"><span class="soLeitor">Tirar</span></th></tr></thead>
+      <tbody id="novaFila"></tbody>
+      <tbody id="novaRascunhos"></tbody>
+    </table>
+    <div id="novaColar" hidden>
+      <label class="campo"><b id="novaColarTitulo"></b> <textarea id="novaLetra" rows="7" spellcheck="false" placeholder="No Cifra Club, copie a letra e cole aqui. Os acordes saem sozinhos."></textarea></label>
+      <div class="acoes"><button id="novaUsarLetra" class="principal">Usar esta letra</button><button id="novaVerCifra">Abrir o Cifra Club</button><button id="novaSairDaLetra">Cancelar</button></div>
     </div>
-    <label class="campo">Letra (opcional): no Cifra Club, copie a letra e cole aqui. Os acordes saem sozinhos. <textarea id="novaLetra" rows="6" spellcheck="false"></textarea></label>
-    <p id="novaTemLetra" hidden>Letra recebida. Para trocar, cole outra e clique em Usar esta letra.</p>
     <p id="novaRecusa" role="alert"></p>
-    <div class="acoes">
-      <button id="novaComecar" class="principal">Baixar e preparar</button>
-      <button id="novaCantar" class="principal" hidden>Abrir a música</button>
-      <button id="novaTentar" class="principal" hidden>Tentar de novo</button>
-      <button id="novaUsarLetra" hidden>Usar esta letra</button>
-      <button id="novaAutomatica" hidden>Seguir com a automática</button>
-      <button id="novaVerCifra" hidden>Abrir o Cifra Club</button>
-      <button id="novaParar" hidden>Parar</button>
-      <button id="novaDescartar" hidden>Descartar</button>
-    </div>
+    <p id="novaPesado" hidden>O PC fica pesado até terminar. Pode fechar esta janela: o preparo continua.</p>
+    <div class="acoes"><button id="novaComecar" class="principal">Baixar e preparar</button><button id="novaParar" hidden>Parar</button></div>
   </div>
 </dialog>
 <p id="aviso" role="status">Coloque o fone e clique em Cantar. Sua voz é analisada aqui no PC e não é enviada. Só guarda se você marcar.</p>

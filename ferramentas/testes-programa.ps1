@@ -1,4 +1,4 @@
-﻿# Testes do "Pôr música nova" no programa: links, nomes e etapas. Não usa a internet nem a placa de vídeo: o baixador e o preparo são de mentira.
+﻿# Testes do "Pôr música nova" no programa: links, nomes, etapas e fila. Não usa a internet nem a placa de vídeo: o baixador e o preparo são de mentira.
 # Uso: powershell -NoProfile -ExecutionPolicy Bypass -File ferramentas\testes-programa.ps1
 $ErrorActionPreference = 'Stop'
 $pasta = Join-Path $env:TEMP "canto-programa-$PID"
@@ -7,7 +7,7 @@ $script:certos = 0; $script:falhas = @()
 function Test-Que([string]$Nome, [bool]$Passou, [string]$Detalhe) {
   if ($Passou) { $script:certos++ } else { $script:falhas += "FALHOU · $Nome · $Detalhe" }
 }
-Add-Type -Path "$PSScriptRoot\programa-links.cs", "$PSScriptRoot\programa-processo.cs", "$PSScriptRoot\programa-nova.cs" -ReferencedAssemblies System, System.Core, System.Web.Extensions
+Add-Type -Path "$PSScriptRoot\programa-links.cs", "$PSScriptRoot\programa-processo.cs", "$PSScriptRoot\programa-nova.cs", "$PSScriptRoot\programa-fila.cs" -ReferencedAssemblies System, System.Core, System.Web.Extensions
 
 # ---------- Links ----------
 $id = 'a1B2c3D4_-x'
@@ -31,116 +31,166 @@ Test-Que 'Barra em pé vira traço' ([Links]::LimparNome('Fulana | Canção') -e
 Test-Que 'Nome não sai da pasta' ([Links]::LimparNome('..\..\x') -notmatch '\\') ([Links]::LimparNome('..\..\x'))
 Test-Que 'Nome comprido é cortado' ([Links]::LimparNome('a' * 300).Length -eq 120) ''
 
-# ---------- Etapas ----------
-# Baixador de mentira: anota que rodou, e falha ou trava se houver um arquivo pedindo.
+# ---------- Fila ----------
+# Baixador de mentira: anota que rodou, e falha ou trava se houver um arquivo pedindo (para todos ou só para um vídeo).
 Add-Type -OutputType ConsoleApplication -OutputAssembly "$pasta\baixador.exe" -TypeDefinition @'
 using System; using System.IO;
 class B { static int Main(string[] o) {
   Console.OutputEncoding = new System.Text.UTF8Encoding(false);
-  File.AppendAllText(@"..\baixou.log", o[o.Length - 1] + "\n");
+  string link = o[o.Length - 1], id = link.Substring(link.Length - 11);
+  File.AppendAllText(@"..\baixou.log", link + "\n");
   if (File.Exists(@"..\travar")) System.Threading.Thread.Sleep(60000);
-  if (File.Exists(@"..\falhar-baixar")) { Console.Error.WriteLine("ERROR: Private video"); return 1; }
-  Console.WriteLine("ARTISTA Fulano"); Console.WriteLine("TITULO Canção \"boa\""); Console.WriteLine("BAIXA  50.0%");
+  if (File.Exists(@"..\falhar-" + id)) { Console.Error.WriteLine("ERROR: Private video"); return 1; }
+  Console.WriteLine("ARTISTA Fulano"); Console.WriteLine("TITULO Canção \"boa\" " + id.Substring(0, 2)); Console.WriteLine("BAIXA  50.0%");
   File.WriteAllText("audio.m4a", "som"); return File.Exists(@"..\falhar-no-fim") ? 1 : 0; } }
 '@
+# Preparo de mentira, com as mesmas marcas do de verdade: com pronta.txt na pasta, não refaz nada.
 @'
 param([string]$Trabalho, [string]$Parte)
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
-$nova = Split-Path $Trabalho
-Add-Content "$nova\preparo.log" $Parte
+$nova = Split-Path $Trabalho; $id = Split-Path $Trabalho -Leaf
+Add-Content "$nova\preparo.log" "$Parte $id"
 if ($Parte -eq 'audio') { 'ETAPA separar'; 'ETAPA transcrever'; exit 0 }
+if (Test-Path "$Trabalho\pronta.txt") { "PRONTA fulano-$id"; exit 0 }
 if (Test-Path "$nova\falhar-montar") { 'ERRO não consegui tirar as notas'; exit 1 }
-'ETAPA letra'; if (-not (Test-Path "$Trabalho\letra.txt")) { 'AVISO letra automática' }
-'PRONTA fulano-cancao'
+if (Test-Path "$Trabalho\letra.txt") { Add-Content "$nova\letras.log" (Get-Content "$Trabalho\letra.txt" -Encoding UTF8) -Encoding UTF8 } else { 'AVISO letra automática' }
+'ETAPA letra'
+while (Test-Path "$nova\segurar-montar") { Set-Content "$nova\segurando" 1; Start-Sleep -Milliseconds 50 }
+Set-Content "$Trabalho\pronta.txt" 1
+"PRONTA fulano-$id"
 '@ | Set-Content "$pasta\ferramentas\preparar.ps1" -Encoding utf8
 $nova = "$pasta\para-preparar\nova"
-function New-Nova { $n = New-Object MusicaNova $pasta, $null; $n.Baixador = "$pasta\baixador.exe"; $n }
-function Send-Pedido($N, [hashtable]$Pedido) { $N.Recusa = ''; $N.Receber((ConvertTo-Json $Pedido -Compress)) }
-function Wait-Situacao($N, [string]$Situacao) {
-  for ($i = 0; $i -lt 150 -and $N.Retrato()['situacao'] -ne $Situacao; $i++) { Start-Sleep -Milliseconds 100 }
-  $N.Retrato()
-}
-$link = "https://youtu.be/$id"
+$a, $b, $c = 'AAAAAAAAAAA', 'BBBBBBBBBBB', 'CCCCCCCCCCC'
+function New-Fila { $n = New-Object Fila $pasta, $null; $n.Baixador = "$pasta\baixador.exe"; $n }
+function Send-Pedido($N, [hashtable]$Pedido) { $N.Recusa = ''; $N.Receber((ConvertTo-Json $Pedido -Compress -Depth 5)) }
+function Send-Links($N, [string[]]$Videos) { Send-Pedido $N @{ tipo = 'comecar'; linhas = @($Videos | ForEach-Object { @{ link = "https://youtu.be/$_"; autorizado = $true } }) } }
+function Wait-Parada($N) { for ($i = 0; $i -lt 300 -and $N.Trabalhando; $i++) { Start-Sleep -Milliseconds 100 }; Get-Situacoes $N }
+function Wait-Arquivo([string]$Arquivo) { for ($i = 0; $i -lt 150 -and -not (Test-Path $Arquivo); $i++) { Start-Sleep -Milliseconds 100 } }
+function Get-Situacoes($N) { ($N.Retrato()['linhas'] | ForEach-Object { $_['situacao'] }) -join ',' }
+function Get-Linha($N, [string]$Video) { $N.Retrato()['linhas'] | Where-Object { $_['video'] -ceq $Video } }
+function Read-Registro([string]$Nome) { if (Test-Path "$nova\$Nome") { @(Get-Content "$nova\$Nome" -Encoding UTF8) -join ',' } }
+function Clear-Registros { Remove-Item "$nova\*.log" -Force -Confirm:$false }
+function Clear-Fila($N) { foreach ($l in $N.Retrato()['linhas']) { Send-Pedido $N @{ tipo = 'tirar'; video = $l['video'] } } }
 try {
-  $n = New-Nova
-  $n.Receber('isto não é json'); $n.Receber('[1]'); $n.Receber('null')
-  Send-Pedido $n @{ tipo = 'comecar'; link = 'https://golpe.com'; autorizado = $true }
+  $n = New-Fila
+  $n.Receber('isto não é json'); $n.Receber('[1]'); $n.Receber('null'); $n.Receber('{"tipo":"comecar","linhas":"x"}'); $n.Receber('{"tipo":"comecar"}')
+  Test-Que 'Mensagem estragada não faz nada' ($n.Retrato()['linhas'].Count -eq 0 -and -not $n.Trabalhando) ''
+  Send-Pedido $n @{ tipo = 'comecar'; linhas = @(@{ link = 'https://golpe.com'; autorizado = $true }) }
   Test-Que 'Link errado é recusado' ($n.Recusa -like 'link:*') $n.Recusa
-  Send-Pedido $n @{ tipo = 'comecar'; link = $link; cifra = 'https://golpe.com/a/b'; autorizado = $true }
+  Send-Pedido $n @{ tipo = 'comecar'; linhas = @(@{ link = "https://youtu.be/$a"; cifra = 'https://golpe.com/a/b'; autorizado = $true }) }
   Test-Que 'Cifra errada é recusada' ($n.Recusa -like 'cifra:*') $n.Recusa
   foreach ($nao in $false, 'true', 1, $null) {
-    Send-Pedido $n @{ tipo = 'comecar'; link = $link; autorizado = $nao }
+    Send-Pedido $n @{ tipo = 'comecar'; linhas = @(@{ link = "https://youtu.be/$a"; autorizado = $nao }) }
     Test-Que "Sem autorização ('$nao') não baixa" ($n.Recusa -like 'autorizado:*' -and -not (Test-Path "$nova\baixou.log")) $n.Recusa
   }
 
-  Send-Pedido $n @{ tipo = 'comecar'; link = $link; nome = ''; autorizado = $true }
-  $r = Wait-Situacao $n 'pronta'
-  Test-Que 'Sem Cifra Club vai até o fim' ($r['situacao'] -eq 'pronta' -and $r['id'] -eq 'fulano-cancao') "$($r['situacao']) $($r['erro'])"
-  Test-Que 'Nome sai do artista e do título' ($r['nome'] -eq 'Fulano - Canção boa') $r['nome']
-  Test-Que 'Avisa que a letra é automática' ($r['avisos'] -contains 'letra automática') "$($r['avisos'])"
-  Test-Que 'O áudio fica com os outros e a pasta de trabalho sai' ((Test-Path -LiteralPath "$pasta\para-preparar\Fulano - Canção boa.m4a") -and -not (Test-Path "$nova\$id")) ''
-  Test-Que 'Só o link montado chega ao baixador' ((Get-Content "$nova\baixou.log") -ceq "https://www.youtube.com/watch?v=$id") (Get-Content "$nova\baixou.log")
+  # Três de uma vez, com erro na do meio.
+  Set-Content "$nova\falhar-$b" 1
+  Send-Links $n $a, $b, $c
+  $s = Wait-Parada $n
+  Test-Que 'Erro no meio não para as outras' ($s -eq 'pronta,erro,pronta') $s
+  Test-Que 'Uma por vez, na ordem, só com o link montado' ((Read-Registro 'baixou.log') -ceq (($a, $b, $c | ForEach-Object { "https://www.youtube.com/watch?v=$_" }) -join ',')) (Read-Registro 'baixou.log')
+  Test-Que 'O preparo também segue a ordem' ((Read-Registro 'preparo.log') -ceq "audio $a,montar $a,audio $c,montar $c") (Read-Registro 'preparo.log')
+  $l = Get-Linha $n $b
+  Test-Que 'O erro diz a etapa e o motivo' ($l['etapa'] -eq 'baixar' -and $l['erro'] -like 'O vídeo não está disponível*') "$($l['etapa']) $($l['erro'])"
+  $l = Get-Linha $n $a
+  Test-Que 'Nome sai do artista e do título' ($l['nome'] -eq 'Fulano - Canção boa AA') $l['nome']
+  Test-Que 'Sem letra colada, avisa que é automática' ($l['avisos'] -contains 'letra automática') "$($l['avisos'])"
+  Test-Que 'O áudio fica com os outros' ((Test-Path -LiteralPath "$pasta\para-preparar\Fulano - Canção boa AA.m4a") -and -not (Test-Path "$nova\$a\audio.m4a")) ''
+  Send-Links $n $a
+  Test-Que 'Link repetido é recusado e diz onde está' ($n.Recusa -like '*linha 1.' -and $n.Retrato()['linhas'].Count -eq 3) $n.Recusa
 
-  Set-Content "$nova\falhar-baixar" 1
-  Send-Pedido $n @{ tipo = 'comecar'; link = $link; nome = 'Outra'; autorizado = $true }
-  $r = Wait-Situacao $n 'erro'
-  Test-Que 'Falha no download diz a etapa e o motivo' ($r['etapa'] -eq 'baixar' -and $r['erro'] -like 'O vídeo não está disponível*') "$($r['etapa']) $($r['erro'])"
-  Send-Pedido $n @{ tipo = 'comecar'; link = $link; autorizado = $true }
-  Test-Que 'Uma música por vez' ($n.Recusa -like '*em andamento*') $n.Recusa
-  Remove-Item "$nova\falhar-baixar", "$nova\preparo.log", "$nova\baixou.log"
+  $n = New-Fila
+  Test-Que 'Fechar e abrir lembra da tabela' ((Get-Situacoes $n) -eq 'pronta,erro,pronta') (Get-Situacoes $n)
+  Remove-Item "$nova\falhar-$b"; Clear-Registros
   Set-Content "$nova\falhar-montar" 1
-  Send-Pedido $n @{ tipo = 'tentar' }
-  Start-Sleep -Milliseconds 300
-  $r = Wait-Situacao $n 'erro'
-  Test-Que 'Falha no preparo mostra o motivo dele' ($r['erro'] -eq 'não consegui tirar as notas') $r['erro']
+  Send-Pedido $n @{ tipo = 'tentar'; video = $b }
+  $s = Wait-Parada $n
+  Test-Que 'Falha no preparo mostra o motivo dele' ((Get-Linha $n $b)['erro'] -eq 'não consegui tirar as notas') (Get-Linha $n $b)['erro']
   Remove-Item "$nova\falhar-montar"
-  $n = New-Nova # como se o app tivesse sido fechado e aberto
-  Test-Que 'Reabrir o app lembra da falha' ($n.Retrato()['situacao'] -eq 'erro' -and $n.Retrato()['nome'] -eq 'Outra') "$($n.Retrato()['situacao'])"
-  Send-Pedido $n @{ tipo = 'letra'; texto = 'lá lá lá' }
-  Test-Que 'Dá para trocar a letra depois de uma falha' ($n.Retrato()['temLetra']) $n.Recusa
+  Send-Pedido $n @{ tipo = 'tentar'; video = $b }
+  $s = Wait-Parada $n
+  Test-Que 'Tentar de novo só mexe na que falhou, sem baixar outra vez' ($s -eq 'pronta,pronta,pronta' -and (Read-Registro 'baixou.log') -ceq "https://www.youtube.com/watch?v=$b") (Read-Registro 'baixou.log')
+
+  # Letra depois de pronta.
+  Clear-Registros
+  Send-Pedido $n @{ tipo = 'letra'; video = $a; texto = 'lá lá lá' }
+  $s = Wait-Parada $n
+  Test-Que 'Letra depois de pronta refaz só a letra e as notas' ($s -eq 'pronta,pronta,pronta' -and (Read-Registro 'preparo.log') -ceq "montar $a" -and (Read-Registro 'letras.log') -eq 'lá lá lá' -and -not (Read-Registro 'baixou.log')) "$s $(Read-Registro 'preparo.log')"
+  Set-Content "$nova\falhar-montar" 1
+  Send-Pedido $n @{ tipo = 'letra'; video = $a; texto = 'segunda' }
+  [void](Wait-Parada $n)
+  Remove-Item "$nova\falhar-montar"
+  $n = New-Fila
   Send-Pedido $n @{ tipo = 'tentar' }
-  $r = Wait-Situacao $n 'pronta'
-  Test-Que 'Tentar de novo não repete o que já deu certo' ((Get-Content "$nova\baixou.log").Count -eq 1 -and ((Get-Content "$nova\preparo.log") -join ',') -eq 'audio,montar,audio,montar') ((Get-Content "$nova\preparo.log") -join ',')
+  $s = Wait-Parada $n
+  Test-Que 'Se refazer falhar, tentar de novo ainda usa a letra nova' ($s -eq 'pronta,pronta,pronta' -and (Read-Registro 'letras.log') -like '*segunda') "$s $(Read-Registro 'letras.log')"
+  Send-Pedido $n @{ tipo = 'letra'; video = $a; texto = 'x' * 20001 }
+  Test-Que 'Texto grande demais é recusado' ($n.Recusa -like 'letra:*') $n.Recusa
+  Send-Pedido $n @{ tipo = 'letra'; video = $a; texto = '  ' }
+  Test-Que 'Letra vazia é recusada' ($n.Recusa -like 'letra:*') $n.Recusa
+  Clear-Fila $n
+  Test-Que 'Tirar apaga a pasta de trabalho' ($n.Retrato()['linhas'].Count -eq 0 -and -not (Test-Path "$nova\$a")) ''
+
+  # Letra colada antes, e letra colada no meio da montagem.
+  Clear-Registros; Set-Content "$nova\segurar-montar" 1
+  Send-Pedido $n @{ tipo = 'comecar'; linhas = @(@{ link = "https://youtu.be/$a"; letra = 'antes'; autorizado = $true }) }
+  Wait-Arquivo "$nova\segurando"
+  Send-Pedido $n @{ tipo = 'letra'; video = $a; texto = 'no meio' }
+  Send-Links $n $b
+  Test-Que 'Dá para pôr mais uma com a fila andando' ((Get-Situacoes $n) -eq 'andando,esperando') (Get-Situacoes $n)
+  Send-Pedido $n @{ tipo = 'tirar'; video = $a }
+  Test-Que 'A que está andando não sai da tabela' ($n.Retrato()['linhas'].Count -eq 2 -and $n.Recusa -like '*Pare*') $n.Recusa
+  Remove-Item "$nova\segurar-montar", "$nova\segurando"
+  $s = Wait-Parada $n
+  Test-Que 'Letra colada antes vale, e a colada no meio é usada em seguida' ($s -eq 'pronta,pronta' -and (Read-Registro 'letras.log') -eq 'antes,no meio' -and -not (Get-Linha $n $a)['avisos'].Count) "$s $(Read-Registro 'letras.log')"
+  Clear-Fila $n
 
   $n.AbrirNoNavegador = [Action[string]] { param($e) $script:aberto = $e }
-  Send-Pedido $n @{ tipo = 'comecar'; link = $link; cifra = $cifra; nome = 'Com letra'; autorizado = $true }
-  $r = Wait-Situacao $n 'esperando-letra'
-  Test-Que 'Com Cifra Club, abre a página e espera a letra' ($r['situacao'] -eq 'esperando-letra' -and $script:aberto -eq $cifra) "$($r['situacao']) $script:aberto"
-  Send-Pedido $n @{ tipo = 'letra'; texto = 'x' * 20001 }
-  Test-Que 'Texto grande demais é recusado' ($n.Recusa -like 'letra:*') $n.Recusa
-  Send-Pedido $n @{ tipo = 'letra'; texto = 'lá lá lá' }
-  $r = Wait-Situacao $n 'pronta'
-  Test-Que 'Com a letra colada, termina sem aviso' ($r['situacao'] -eq 'pronta' -and $r['avisos'].Count -eq 0) "$($r['situacao']) $($r['avisos'])"
+  Send-Pedido $n @{ tipo = 'abrirCifra'; cifra = 'https://golpe.com/a/b' }
+  Test-Que 'Só abre página do Cifra Club' (-not $script:aberto -and $n.Recusa -like 'cifra:*') "$script:aberto"
+  Send-Pedido $n @{ tipo = 'abrirCifra'; cifra = $cifra }
+  Test-Que 'Abre o Cifra Club no navegador' ($script:aberto -eq $cifra) "$script:aberto"
 
   # Sobra de um pedido antigo do mesmo vídeo, e download que cai depois de já ter o arquivo.
-  New-Item -ItemType Directory -Force "$nova\$id" | Out-Null
-  'id.txt', 'letra.txt', 'pronta.txt' | ForEach-Object { Set-Content "$nova\$id\$_" 'velho' }
+  New-Item -ItemType Directory -Force "$nova\$a" | Out-Null
+  'id.txt', 'letra.txt', 'pronta.txt' | ForEach-Object { Set-Content "$nova\$a\$_" 'velho' }
   Set-Content "$nova\falhar-no-fim" 1
-  Send-Pedido $n @{ tipo = 'comecar'; link = $link; autorizado = $true }
-  $r = Wait-Situacao $n 'erro'
-  Test-Que 'Pedido novo não usa sobra do antigo' (-not (Test-Path "$nova\$id\id.txt") -and -not (Test-Path "$nova\$id\pronta.txt") -and -not $r['temLetra']) ''
-  Test-Que 'Download que cai no fim já guardou o nome' ((New-Nova).Retrato()['nome'] -eq 'Fulano - Canção boa') $r['nome']
+  Send-Links $n $a
+  [void](Wait-Parada $n)
+  Test-Que 'Pedido novo não usa sobra do antigo' (-not (Test-Path "$nova\$a\id.txt") -and -not (Test-Path "$nova\$a\pronta.txt") -and -not (Get-Linha $n $a)['temLetra']) ''
+  Test-Que 'Download que cai no fim já guardou o nome' ((Get-Linha (New-Fila) $a)['nome'] -eq 'Fulano - Canção boa AA') (Get-Linha $n $a)['nome']
   Remove-Item "$nova\falhar-no-fim"
-  Send-Pedido $n @{ tipo = 'tentar' }
-  Test-Que 'E a nova tentativa termina' ((Wait-Situacao $n 'pronta')['situacao'] -eq 'pronta') $n.Retrato()['erro']
+  Clear-Fila $n
 
-  # Estado que não dá para gravar: vira erro, em vez de ficar andando para sempre.
-  $preso = [IO.File]::Open("$nova\estado.json", 'Open', 'Read', 'None')
-  Send-Pedido $n @{ tipo = 'comecar'; link = $link; nome = 'Presa'; autorizado = $true }
-  Test-Que 'Falha ao começar vira erro' ($n.Retrato()['situacao'] -eq 'erro' -and $n.Retrato()['erro'] -like 'Não consegui começar*') $n.Retrato()['situacao']
-  $preso.Close()
-  Send-Pedido $n @{ tipo = 'descartar' }
-
-  Set-Content "$nova\travar" 1
-  Send-Pedido $n @{ tipo = 'comecar'; link = $link; nome = 'Parada'; autorizado = $true }
-  Start-Sleep -Milliseconds 900
+  # Parar, fechar no meio e continuar.
+  Clear-Registros; Set-Content "$nova\travar" 1
+  Send-Links $n $a, $b
+  Wait-Arquivo "$nova\baixou.log"
+  Copy-Item "$nova\fila.json" "$pasta\fechou-no-meio.json" # o que estaria no disco se a luz caísse agora
   $n.Parar()
-  $r = Wait-Situacao $n 'erro'
-  Test-Que 'Parar encerra o download' ($r['erro'] -like 'Você parou*' -and -not (Get-Process baixador -ErrorAction SilentlyContinue | Where-Object Path -eq "$pasta\baixador.exe")) $r['erro']
-  Send-Pedido $n @{ tipo = 'descartar' }
-  Test-Que 'Descartar apaga a pasta de trabalho' ($n.Retrato()['situacao'] -eq 'vazio' -and -not (Test-Path "$nova\$id")) $n.Retrato()['situacao']
-  Set-Content "$nova\estado.json" '{"Video":"..\\..\\fora","Situacao":"erro"}'
-  Test-Que 'Anotação adulterada é ignorada' ((New-Nova).Retrato()['situacao'] -eq 'vazio') ''
+  $s = Wait-Parada $n
+  Test-Que 'Parar encerra o download e devolve a música à fila' ($s -eq 'esperando,esperando' -and -not (Get-Process baixador -ErrorAction SilentlyContinue | Where-Object Path -eq "$pasta\baixador.exe")) $s
+  Remove-Item "$nova\travar"
+  Copy-Item "$pasta\fechou-no-meio.json" "$nova\fila.json" -Force
+  $n = New-Fila
+  Test-Que 'Fechar no meio não perde a fila, e ela volta parada' ((Get-Situacoes $n) -eq 'esperando,esperando' -and -not $n.Trabalhando) (Get-Situacoes $n)
+  Send-Pedido $n @{ tipo = 'comecar'; linhas = @() }
+  $s = Wait-Parada $n
+  Test-Que 'Continuar leva a fila até o fim' ($s -eq 'pronta,pronta') $s
+  Clear-Fila $n
+
+  # Fila que não dá para gravar: vira erro na linha, em vez de ficar andando para sempre.
+  $preso = [IO.File]::Open("$nova\fila.json", 'Open', 'Read', 'None')
+  Send-Links $n $a
+  $preso.Close()
+  Test-Que 'Disco preso é avisado e a fila não trava' ($n.Recusa -ne '' -and -not $n.Trabalhando -and (Get-Situacoes $n) -eq 'esperando') "$($n.Recusa) $(Get-Situacoes $n)"
+  Clear-Fila $n
+
+  Set-Content "$nova\fila.json" '[{"Video":"..\\..\\fora","Situacao":"erro"},null]'
+  Test-Que 'Anotação adulterada é ignorada' ((New-Fila).Retrato()['linhas'].Count -eq 0) ''
+  Set-Content "$nova\fila.json" '[{"Video":'
+  Test-Que 'Anotação estragada é ignorada, com cópia' ((New-Fila).Retrato()['linhas'].Count -eq 0 -and (Test-Path "$nova\fila.json.estragada")) ''
 } finally { Remove-Item -LiteralPath $pasta -Recurse -Force -Confirm:$false -ErrorAction SilentlyContinue }
 Write-Host "testes-programa.ps1: $script:certos de $($script:certos + $script:falhas.Count) passaram."
 $script:falhas | Write-Host

@@ -1,51 +1,86 @@
-// Karaokê: o que a janela "Pôr música nova" mostra em cada situação. Só contas; os botões ficam em karaoke-nova-tela.js.
+// Karaokê: as contas da tabela "Pôr música nova": colar da planilha, situação de cada linha e botão da vez. A tela fica em karaoke-nova-tela.js.
 'use strict';
 
-const ETAPAS_NOVA = [
-  ['baixar', 'Baixar o áudio'], ['separar', 'Separar a voz'], ['transcrever', 'Ouvir a letra'],
-  ['letra', 'Acertar a letra'], ['notas', 'Tirar as notas'], ['montar', 'Montar a música'],
-];
+const NOMES_DA_ETAPA = { baixar: 'baixando', separar: 'separando a voz', transcrever: 'ouvindo a letra', letra: 'acertando a letra', notas: 'tirando as notas', montar: 'montando' };
+const ENDERECO_COLADO = /(?:https?:\/\/|\b(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be|cifraclub\.com\.br)\/)[^\s"'<>;]+/gi;
+const EH_CIFRA = /^https?:\/\/[^/]*cifraclub/i;
 
 /**
- * @param {object|null} e mensagem {tipo:'musica-nova'} do programa; null antes da primeira
- * @returns {object} o que mostrar: rodando, livre (dá para começar outra), aceitaLetra, tentar, parar, descartar, cifra, frase, porcento, etapas
+ * Lê o que veio da área de transferência: linhas com um ou dois links, em colunas de planilha ou texto solto ("1 - link - link").
+ * @param {string} texto
+ * @returns {{link: string, cifra: string}[]} uma por linha com link; numa coluna só de cifras, a célula vazia também conta, para não desalinhar
  */
-function painelNova(e) {
-  const situacao = (e && e.situacao) || 'vazio', feita = situacao === 'pronta';
-  const onde = ETAPAS_NOVA.findIndex(([id]) => id === (e && e.etapa));
-  const rodando = situacao === 'andando' || situacao === 'esperando-letra';
-  const p = {
-    rodando, livre: situacao === 'vazio' || feita,
-    aceitaLetra: situacao === 'esperando-letra' || situacao === 'erro' || (rodando && onde < 3), // depois de um erro, outra letra refaz as notas
-    tentar: situacao === 'erro', parar: situacao === 'andando', descartar: rodando || situacao === 'erro', pronta: feita,
-    cifra: !!(e && e.cifra) && (rodando || situacao === 'erro'),
-    porcento: situacao === 'andando' && Number.isFinite(e.porcento) ? Math.min(100, Math.max(0, e.porcento)) : null,
-    etapas: ETAPAS_NOVA.map(([, nome], i) => ({ nome, estado: feita || i < onde ? 'feita' : i === onde && situacao !== 'vazio' ? (situacao === 'erro' ? 'falhou' : 'agora') : '' })),
+function lerColagem(texto) {
+  const linhas = texto.replace(/\s+$/, '').split(/\r\n|\r|\n/).map((linha) => {
+    const links = (linha.match(ENDERECO_COLADO) || []).map((l) => (/^https?:/i.test(l) ? l : 'https://' + l).replace(/[,.)]+$/, ''));
+    return { link: links.find((l) => !EH_CIFRA.test(l)) || '', cifra: links.find((l) => EH_CIFRA.test(l)) || '' };
+  });
+  return soCifras(linhas) ? linhas : linhas.filter((l) => l.link || l.cifra);
+}
+const soCifras = (linhas) => linhas.some((l) => l.cifra) && !linhas.some((l) => l.link);
+
+/** Um texto comum, de um link só, segue o caminho normal de colar no campo. */
+const ehColagemDeTabela = (texto) => /[\r\n\t]/.test(texto.trim()) || (texto.match(ENDERECO_COLADO) || []).length > 1;
+
+const rascunhoVazio = (r) => !r.link.trim() && !r.cifra.trim() && !r.letra;
+let numeroDeRascunho = 0;
+const novoRascunho = (r = {}) => ({ rascunho: 'r' + ++numeroDeRascunho, link: '', cifra: '', letra: '', autorizado: false, motivo: '', ...r });
+
+/** Sempre sobra uma linha vazia no fim, e só uma. */
+function comLinhaVazia(rascunhos) {
+  const cheios = rascunhos.slice();
+  while (cheios.length > 1 && rascunhoVazio(cheios[cheios.length - 1]) && rascunhoVazio(cheios[cheios.length - 2])) cheios.pop();
+  return cheios.length && rascunhoVazio(cheios[cheios.length - 1]) ? cheios : [...cheios, novoRascunho()];
+}
+
+/**
+ * Coluna só de cifras preenche as linhas de cima para baixo. Com links de música, a linha onde se colou é preenchida e as outras entram logo depois,
+ * sem escrever por cima do que já estava lá. Link trocado perde a autorização, que vale para um áudio só.
+ */
+function colarNaTabela(rascunhos, onde, coladas) {
+  const r = rascunhos.map((linha) => ({ ...linha }));
+  if (soCifras(coladas)) {
+    coladas.forEach(({ cifra }, i) => {
+      if (!r[onde + i]) r.push(novoRascunho());
+      if (cifra) Object.assign(r[onde + i], { cifra, motivo: '' });
+    });
+  } else if (coladas.length) {
+    const [primeira, ...outras] = coladas, antes = r[onde];
+    r[onde] = { ...antes, link: primeira.link, cifra: primeira.cifra || (antes.link === primeira.link ? antes.cifra : ''), motivo: '', autorizado: antes.autorizado && antes.link === primeira.link };
+    r.splice(onde + 1, 0, ...outras.map((l) => novoRascunho(l)));
+  }
+  return comLinhaVazia(r);
+}
+
+/**
+ * @param {object} l linha da mensagem {tipo:'fila'} do programa
+ * @returns {{texto: string, tentar: boolean, cantar: boolean, tirar: boolean}} o que a linha mostra e aceita
+ */
+function linhaDaFila(l) {
+  const andando = l.situacao === 'andando', textos = { esperando: l.id ? 'esperando para refazer a letra' : 'esperando', pronta: 'pronta', erro: 'erro: ' + (l.erro || 'o programa não disse o motivo.') };
+  const porcento = Number.isFinite(l.porcento) ? ' ' + Math.round(Math.min(100, Math.max(0, l.porcento))) + '%' : '';
+  return {
+    texto: andando ? (NOMES_DA_ETAPA[l.etapa] || 'começando') + (porcento || '...') : textos[l.situacao] || '',
+    tentar: l.situacao === 'erro', cantar: l.situacao === 'pronta', tirar: !andando,
   };
-  return { ...p, frase: fraseNova(e, situacao, onde) };
 }
 
-function fraseNova(e, situacao, onde) {
-  if (situacao === 'esperando-letra') return 'Falta a letra: cole aqui embaixo ou siga com a automática.';
-  if (situacao === 'erro') return 'Parou: ' + (e.erro || 'o programa não disse o motivo.');
-  if (situacao === 'pronta') return (e.nome || 'A música') + ' está pronta.';
-  if (situacao !== 'andando') return '';
-  const nome = onde < 0 ? 'Começando' : ETAPAS_NOVA[onde][1];
-  return nome + (Number.isFinite(e.porcento) ? ' (' + Math.round(e.porcento) + '%)' : '') + (e.detalhe ? ': ' + e.detalhe : '...');
+const quantas = (fila, situacao) => fila.linhas.filter((l) => l.situacao === situacao).length;
+
+/** O botão principal faz a única coisa que cabe na hora; vazio some. @returns {{texto: string, pedido: string}} */
+function botaoDaFila(fila, rascunhos) {
+  const cheias = rascunhos.filter((r) => !rascunhoVazio(r)).length;
+  if (fila.rodando) return cheias ? { texto: 'Pôr na fila', pedido: 'comecar' } : { texto: '', pedido: '' };
+  if (cheias) return { texto: 'Baixar e preparar', pedido: 'comecar' };
+  if (quantas(fila, 'esperando')) return { texto: 'Continuar', pedido: 'comecar' };
+  if (quantas(fila, 'erro') > 1) return { texto: 'Tentar de novo as que pararam', pedido: 'tentar' };
+  return { texto: 'Baixar e preparar', pedido: 'comecar' };
 }
 
-/** O texto do botão do cabeçalho, para acompanhar com a janela fechada. `naoVista`: ficou pronta enquanto a pessoa cantava. */
-function botaoNova(e, naoVista = false) {
-  const situacao = e && e.situacao;
-  if (situacao === 'andando') return 'Preparando música...';
-  if (situacao === 'esperando-letra') return 'Música nova: falta a letra';
-  if (situacao === 'erro') return 'Música nova: parou';
-  return situacao === 'pronta' && naoVista ? 'Música nova: pronta' : 'Pôr música nova';
-}
-
-/** O que falta no formulário, ou null. O programa confere os links de verdade. */
-function faltaNaNova({ link, autorizado }) {
-  if (!link.trim()) return { campo: 'link', motivo: 'Cole o link da música no YouTube.' };
-  if (!autorizado) return { campo: 'autorizado', motivo: 'Marque que você tem autorização para baixar este áudio.' };
-  return null;
+/** O texto do botão do cabeçalho, para acompanhar com a janela fechada. */
+function textoDoCabecalho(fila) {
+  const faltam = quantas(fila, 'esperando') + quantas(fila, 'andando'), erros = quantas(fila, 'erro');
+  if (fila.rodando) return 'Preparando: ' + (faltam > 1 ? 'faltam ' : 'falta ') + faltam;
+  if (faltam) return 'Músicas novas: fila parada';
+  return erros ? 'Músicas novas: ' + erros + ' com erro' : 'Pôr música nova';
 }

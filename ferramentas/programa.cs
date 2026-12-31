@@ -32,7 +32,7 @@ class Janela : Form
     }
 
     bool podeFechar;
-    MusicaNova nova; // o "Pôr música nova" do Karaokê
+    Fila nova; // o "Pôr música nova" do Karaokê
 
     // A página não consegue avisar sozinha quando a janela fecha, então o programa pergunta se há algo sem salvar.
     async void AntesDeFechar(object sender, FormClosingEventArgs e)
@@ -48,7 +48,7 @@ class Janela : Form
         catch { } // página travada: fecha mesmo assim
         if (r == "true" && MessageBox.Show(this, "Você tem trabalho que ainda não foi salvo. Fechar mesmo assim?", "App de Canto",
             MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-        if (nova != null && nova.Trabalhando && MessageBox.Show(this, "Uma música está sendo preparada. Se fechar agora, o preparo para, mas o que já foi feito fica guardado. Fechar?", "App de Canto",
+        if (nova != null && nova.Trabalhando && MessageBox.Show(this, "Uma música está sendo preparada. Se fechar agora, o preparo para, mas a fila e o que já foi feito ficam guardados. Fechar?", "App de Canto",
             MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         podeFechar = true;
         Close();
@@ -88,7 +88,7 @@ class Janela : Form
                     ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
             };
             w.NavigationStarting += (s, n) => { if (!DoApp(n.Uri)) n.Cancel = true; };
-            nova = new MusicaNova(app, ContarParaPagina);
+            nova = new Fila(app, ContarParaPagina);
             w.WebMessageReceived += (s, m) => { if (DoApp(m.Source)) nova.Receber(m.WebMessageAsJson); };
             w.NewWindowRequested += (s, n) => { n.Handled = true; };
             w.SetVirtualHostNameToFolderMapping("canto.example", app, CoreWebView2HostResourceAccessKind.DenyCors);
