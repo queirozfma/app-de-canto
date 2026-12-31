@@ -6,7 +6,7 @@ Pedido de Felipe em 27/12/2026: o app é um só, com um botão para cada área. 
 |---|---|---|
 | **Projetos musicais** | O app inteiro: tela inicial, visual, contas comuns, programa do Windows, Estúdio | `inicio.html`, `inicio.js`, `inicio-*`, `estilo.css`, `tema.js`, `motor.js`, `som.js`, `testes.html`, `estudio.html`, `estudio.js`, `estudio-*`, `pasta.js`, `kits/`, `ferramentas/fazer_kits.py`, `ferramentas/programa*`, `ferramentas/fazer-programa.ps1`, `ferramentas/testar.ps1`, `ferramentas/testes-programa.ps1`, `COMO-ABRIR.txt`, `IDEIA.md`, este arquivo |
 | **Aulas** | O que o Breno pediu: melodia, ritmo e harmonia | `aulas.html`, `aulas.js`, `aulas.css`, `aulas-*`, `estudos/`, `ferramentas/fazer_estudo.py` |
-| **Karaokê** | Cantar com pontuação, notas das músicas, corretor | `app-de-canto.html`, `karaoke-*`, `editor.js`, `musicas/`, `ferramentas/fazer_notas.py`, `ferramentas/empacotar.py`, `ferramentas/preparar*.ps1`, `ferramentas/casar_letra.py`, `ferramentas/limpar_letra.py`, `ferramentas/com_nome.py`, `ferramentas/testes_casar_letra.py` |
+| **Karaokê** | Cantar com pontuação, batalha, notas das músicas, corretor | `app-de-canto.html`, `karaoke-*`, `batalha*`, `editor.js`, `musicas/`, `ferramentas/fazer_notas.py`, `ferramentas/empacotar.py`, `ferramentas/preparar*.ps1`, `ferramentas/casar_letra.py`, `ferramentas/limpar_letra.py`, `ferramentas/com_nome.py`, `ferramentas/testes_casar_letra.py` |
 | **Autotune** | Presets de voz: afinação forte, dobras, eco e espaço | `autotune.html`, `autotune.js`, `autotune.css`, `autotune-*` |
 | **Sampler Maker** | Pads no estilo MPC e SP-404: cortar, tocar e montar batida | `sampler.html`, `sampler.js`, `sampler.css`, `sampler-*` |
 

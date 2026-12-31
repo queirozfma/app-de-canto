@@ -2,8 +2,10 @@
 'use strict';
 window.Tema = (() => {
   // "pronta: false" deixa a área fora do menu e apagada na tela inicial, porque a página ainda não existe.
+  // "foraDoMenu: true" tem porta na tela inicial, mas só aparece no menu da própria página: falta espaço no cabeçalho.
   const AREAS = [
     { id: 'karaoke', nome: 'Karaokê', pagina: 'app-de-canto.html', pronta: true, texto: 'Cante e veja na hora se está no tom.' },
+    { id: 'batalha', nome: 'Batalha', pagina: 'batalha.html', pronta: true, foraDoMenu: true, texto: 'Dois cantam, um placar. Com dois microfones ou revezando um só.' },
     { id: 'aulas', nome: 'Aulas', pagina: 'aulas.html', pronta: true, texto: 'Melodia, ritmo e harmonia para estudar com o seu instrumento.' },
     { id: 'sampler', nome: 'Sampler Maker', pagina: 'sampler.html', pronta: true, texto: 'Corte um som, espalhe nos pads e toque.' },
     { id: 'autotune', nome: 'Autotune', pagina: 'autotune.html', pronta: true, texto: 'Grave a voz e jogue um efeito doidão por cima.' },
@@ -31,7 +33,7 @@ window.Tema = (() => {
   function montarMenu() {
     const nav = document.querySelector('.topo nav'), aqui = location.pathname.split('/').pop();
     if (!nav) return;
-    nav.replaceChildren(...[{ nome: 'Início', pagina: 'inicio.html', pronta: true }, ...AREAS].filter((a) => a.pronta).map((a) => {
+    nav.replaceChildren(...[{ nome: 'Início', pagina: 'inicio.html', pronta: true }, ...AREAS].filter((a) => a.pronta && (!a.foraDoMenu || a.pagina === aqui)).map((a) => {
       const aba = document.createElement(a.pagina === aqui ? 'b' : 'a');
       aba.className = 'aba'; aba.textContent = a.nome;
       if (a.pagina !== aqui) aba.href = a.pagina;

@@ -50,7 +50,8 @@ Para revisar, chamar o agente `revisor-akita`, que só relata.
 - **No karaokê:** mudar o tom (até 3 tons para cima ou para baixo), cantar mais devagar, treinar um trecho em volta e ouvir o replay da própria voz. A voz só é guardada se a caixa for marcada, e fica na memória.
 - **Estúdio (`estudio.html`):** a voz vira 8 instrumentos, ao vivo ou gravada; beatbox vira bumbo, caixa e chimbal; camadas em volta; coro no tom; saída em MIDI e WAV. Os sons são criados pelo app, sem samples.
 - **Limites do Estúdio:** as camadas somem ao fechar; ao vivo há um atraso de uns 0,1 segundo; o beatbox só foi testado com bateria gerada pelo PC.
-- **Jogos com amigos:** Felipe deixou de fora por enquanto (batalha, eco, voz que controla).
+- **Batalha (`batalha.html`):** pedido de Felipe em 31/12/2026. Dois jogadores, com dois microfones ou por turnos, placar e multiplicador.
+- **Outros jogos com amigos:** Felipe deixou de fora por enquanto (eco, voz que controla).
 - **Pontuação opcional:** a caixa "Pontuação" liga e desliga pontos e placar.
 - **Demucs:** instalado com o ok de Felipe em `D:\claude\Rotina\ferramentas\separador`. Para tirar, basta apagar a pasta.
 - **Uso só em casa:** a pasta `musicas` contém o beat e as músicas inteiras, com letra. Tirar antes de publicar ou enviar.

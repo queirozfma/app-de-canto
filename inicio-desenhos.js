@@ -63,6 +63,22 @@ window.Desenhos = (() => {
     });
   }
 
+  function batalha(g, w, h) { // placar partido ao meio: colunas de luzes para cada jogador
+    const alt = h - RODAPE - 34, larg = w - 50, meio = 25 + larg / 2, luzes = 8, passo = (alt - 16) / luzes;
+    const lados = [[CORES.voz, [5, 7, 4, 6, 3], 35], [CORES.perto, [4, 5, 7, 3, 6], meio + 30]], casa = (larg / 2 - 40) / 5;
+    const coluna = (cor, x, acesas) => {
+      for (let k = 0; k < luzes; k++) {
+        g.fillStyle = k < acesas ? cor : CORES.risco; g.shadowColor = cor; g.shadowBlur = k < acesas ? 8 : 0;
+        g.fillRect(x, 25 + alt - 8 - (k + 1) * passo, casa - 5, passo - 4);
+      }
+    };
+    visor(g, 25, 25, larg, alt, () => {
+      for (const [cor, alturas, x0] of lados) alturas.forEach((acesas, i) => coluna(cor, x0 + i * casa, acesas));
+      g.shadowBlur = 0; g.fillStyle = CORES.texto; g.font = '800 26px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('VS', meio, 25 + alt / 2);
+    });
+  }
+
   function notaNoPapel(g, x, y, cor) {
     g.fillStyle = g.strokeStyle = cor; g.lineWidth = 1.8;
     g.beginPath(); g.ellipse(x, y, 7.5, 5.4, -0.35, 0, 7); g.fill();
@@ -119,5 +135,5 @@ window.Desenhos = (() => {
     }
   }
 
-  return { karaoke, aulas, autotune, sampler, estudio };
+  return { karaoke, batalha, aulas, autotune, sampler, estudio };
 })();
