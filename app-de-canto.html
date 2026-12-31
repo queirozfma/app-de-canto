@@ -8,7 +8,6 @@
 <title>App de canto (teste)</title>
 <link rel="stylesheet" href="estilo.css">
 <link rel="stylesheet" href="karaoke-nova.css">
-<link rel="stylesheet" href="karaoke-pontos.css">
 <script src="tema.js"></script>
 </head>
 <body>
@@ -34,12 +33,12 @@
 <main class="mesa">
   <section class="janela lateral"><h2 class="barraTitulo">Afinação</h2>
     <div class="palco"><canvas id="circulo" role="img" aria-label="Círculo com as 12 notas: a nota certa e a nota cantada"></canvas></div>
+    <div id="pontos" hidden><b>0</b><span></span></div>
     <div id="placar" hidden><h2>Placar</h2><ol></ol></div>
     <div id="fracos" hidden></div>
   </section>
   <section class="janela rolo"><h2 class="barraTitulo">Piano roll
     <span class="legenda"><i style="background:var(--certa)"></i>nota certa <i style="background:var(--voz)"></i>no tom <i style="background:var(--perto)"></i>quase <i style="background:var(--longe)"></i>longe</span></h2>
-    <div id="pontos" hidden><b id="pontosTotal">0</b><span id="pontosVezes">x1</span><span id="pontosSequencia"></span><span id="pontosTom"></span></div>
     <div class="tempo"><canvas id="linha" role="img" aria-label="Piano roll com a melodia e a voz"></canvas></div>
     <div class="letra"><div id="verso"></div><div id="proximo"></div></div>
   </section>
@@ -119,24 +118,15 @@
     <div class="acoes"><button id="novaComecar" class="principal">Iniciar</button><button id="novaParar" hidden>Parar</button><span id="novaMaximo"></span></div>
   </div>
 </dialog>
-<dialog id="final" aria-labelledby="finalNome">
-  <h2 id="finalNome"></h2>
-  <b id="finalPontos"></b>
-  <p id="finalLugar"></p>
-  <div id="finalContas"></div>
-  <div class="acoes"><label>Quem canta agora <input id="finalQuem" type="text" maxlength="20"></label><button id="finalDeNovo" class="principal">Cantar de novo</button><button id="finalFechar">Fechar</button></div>
-</dialog>
 <p id="aviso" role="status">Coloque o fone e clique em Cantar. Sua voz é analisada aqui no PC e não é enviada. Só guarda se você marcar.</p>
 
 <script src="motor.js"></script>
 <script src="som.js"></script>
 <script src="musicas/lista.js"></script>
 <script src="musica-som.js"></script>
-<script src="batalha.js"></script>
 <script src="karaoke-base.js"></script>
 <script src="karaoke-frase.js"></script>
 <script src="karaoke-cantar.js"></script>
-<script src="karaoke-pontos.js"></script>
 <script src="karaoke-musica.js"></script>
 <script src="karaoke-desenho.js"></script>
 <script src="editor.js"></script>
