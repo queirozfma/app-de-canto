@@ -12,7 +12,7 @@ let vez = 0;         // muda a cada início ou parada: o que ficou esperando ant
 function avisar(escrito, erro = false) { $('aviso').textContent = escrito; $('aviso').className = erro ? 'erro' : ''; }
 
 // ---------- Escolhas ----------
-const CAMPOS = ['nome0', 'nome1', 'nivel0', 'nivel1', 'musica', 'duracao', 'volume', 'modo', 'aparelho0', 'aparelho1'];
+const CAMPOS = ['nome0', 'nome1', 'nivel0', 'nivel1', 'ajuda0', 'ajuda1', 'musica', 'duracao', 'volume', 'modo', 'aparelho0', 'aparelho1'];
 function guardarEscolhas() {
   const tudo = Object.fromEntries(CAMPOS.map((id) => [id, $(id).value]));
   try { localStorage.setItem(GUARDADO, JSON.stringify({ ...tudo, trocar: $('trocar').checked, guia: $('guia').checked, calibragem })); } catch { /* vale só nesta vez */ }
@@ -230,7 +230,7 @@ async function comecar() {
 function montarJogo(m) {
   const turnos = $('modo').value === 'turnos', blocos = montarBlocos(m.melodia, { turnos, ate: Number($('duracao').value) || Infinity }).filter((b) => b.fim <= m.som.duration), fatores = fatoresJustos(blocos);
   const ini = Math.max(0, blocos[0].inicio - 4), fim = Math.min(m.som.duration, blocos[blocos.length - 1].fim + 2), zero = entrada.ctx.currentTime + 3.2;
-  const jogadores = [0, 1].map((i) => criarJogador({ nome: nomeDe(i), nivel: $('nivel' + i).value, lado: i, fator: fatores[i] }));
+  const jogadores = [0, 1].map((i) => criarJogador({ nome: nomeDe(i), nivel: $('nivel' + i).value, ajuda: $('ajuda' + i).value, lado: i, fator: fatores[i] }));
   jogo = { melodia: m.melodia, blocos, turnos, jogadores, faixa: faixaDaPista(blocos), ini, fim, zero, mostrados: [0, 0], rastros: [[], []], flashes: [[], []], subiu: [0, 0], faixaDoMeio: null, naFrente: null, atraso: lerAtraso(), medidas: medidas() };
   jogo.fontes = tocarTrecho(entrada.ctx, m, ini, zero, volumeDaMusica());
   $('fim').hidden = true;
@@ -254,7 +254,7 @@ function quadroDoJogo(j) {
   vozesDosJogadores(j, lerVozes(entrada)).forEach((midi, i) => {
     const jogador = j.jogadores[i];
     if (voz >= j.ini) for (const r of ouvirJogador(jogador, j.blocos, voz, midi)) festejar(j, i, r);
-    guardarRastro(j, i, voz, midi);
+    guardarRastro(j, i, voz);
     j.mostrados[i] += (jogador.pontos - j.mostrados[i]) * 0.2;
   });
   verVirada(j);
@@ -262,13 +262,11 @@ function quadroDoJogo(j) {
   if (Math.min(tela, voz) >= j.fim) terminar(j);
 }
 
-function guardarRastro(j, i, t, midi) {
-  const rastro = j.rastros[i];
+// O rastro mostra a voz já puxada pela ajuda, na oitava da nota.
+function guardarRastro(j, i, t) {
+  const rastro = j.rastros[i], { mira } = j.jogadores[i];
   while (rastro.length && rastro[0].t < t - ANTES - 0.5) rastro.shift();
-  const b = j.blocos[j.jogadores[i].proximo];
-  if (midi === null || !b || (b.dono !== null && b.dono !== i) || t < b.inicio - 0.15) return;
-  const nota = b.notas.find((n) => t < n.fim) || b.notas[b.notas.length - 1], { desvio } = M.comparar(midi, nota.midi);
-  rastro.push({ t, midi: nota.midi + desvio, certo: Math.abs(desvio) <= NIVEIS[j.jogadores[i].nivel].folga }); // desenhada na oitava da nota
+  if (mira) rastro.push({ t, midi: mira.midi, certo: mira.certo });
 }
 
 // ---------- Festa ----------
@@ -312,10 +310,11 @@ function terminar(j) {
 // ---------- Botões ----------
 function iniciarTela() {
   for (const i of [0, 1]) encher('nivel' + i, Object.entries(NIVEIS).map(([id, n]) => [id, n.nome]));
+  for (const i of [0, 1]) encher('ajuda' + i, Object.entries(AJUDAS).map(([id, a]) => [id, a.nome]));
   encher('modo', Object.entries(MODOS));
   listarMusicas();
   const antes = lerEscolhas();
-  for (const i of [0, 1]) $('nivel' + i).value = 'normal';
+  for (const i of [0, 1]) { $('nivel' + i).value = 'normal'; $('ajuda' + i).value = 'leve'; }
   for (const id of CAMPOS) if (antes[id] !== undefined && !(id.startsWith('aparelho')) && ($(id).tagName !== 'SELECT' || [...$(id).options].some((o) => o.value === antes[id]))) $(id).value = antes[id];
   $('trocar').checked = !!antes.trocar;
   $('guia').checked = !!antes.guia;

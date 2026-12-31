@@ -31,6 +31,28 @@ teste('Turbo dispara sozinho e dobra os pontos', ligou > 0 && noTurbo.pontos ===
 teste('Meio bloco no tom é Bom', (() => { const r = jogar((n, t) => (t < n.inicio + (n.fim - n.inicio) * 0.4 ? n.midi : null)); return r.j.contas.Bom === r.blocos.length; })());
 teste('Nível muda a folga', ['facil', 'normal', 'dificil'].map((nivel) => (jogar((n) => n.midi + 1.2, {}, { nivel }).j.pontos > 0 ? 1 : 0)).join('') === '100' && ['facil', 'normal', 'dificil'].map((nivel) => (jogar((n) => n.midi + 0.8, {}, { nivel }).j.pontos > 0 ? 1 : 0)).join('') === '110');
 
+// ---------- Ajuda de mira ----------
+// Vozes de mentira, sempre iguais: cada nota tem um erro sorteado até "erro" semitons, entrada atrasada e pequenas falhas de leitura.
+const sorte = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+const vozFalsa = ({ erro, atraso, falhas }, semente) => (n, t) => {
+  const i = musica.notas.indexOf(n), cantada = t - n.inicio < atraso ? i - 1 : i; // atrasado, ainda segura a nota anterior
+  if (cantada < 0 || sorte(Math.floor(t * 12) + semente * 31) < falhas) return null;
+  return musica.notas[cantada].midi + (2 * sorte(cantada + 1 + semente * 101) - 1) * erro;
+};
+const VOZES = { boa: { erro: 0.6, atraso: 0.04, falhas: 0.03 }, media: { erro: 2, atraso: 0.12, falhas: 0.1 }, ruim: { erro: 6, atraso: 0.2, falhas: 0.15 } };
+const pontosDaVoz = (voz, ajuda, nivel = 'normal') => M.mediana([1, 2, 3, 4, 5, 6, 7].map((s) => jogar(vozFalsa(VOZES[voz], s), {}, { ajuda, nivel }).j.pontos));
+for (const nivel of Object.keys(NIVEIS)) for (const ajuda of Object.keys(AJUDAS)) {
+  const [boa, media, ruim] = ['boa', 'media', 'ruim'].map((v) => pontosDaVoz(v, ajuda, nivel));
+  teste(`Ajuda ${ajuda}, nível ${nivel}: a voz boa ganha da média, e a média da ruim`, boa > media * 1.1 && media > ruim * 1.5, [boa, media, ruim].join(' > '));
+}
+teste('Ajuda sobe a voz média', pontosDaVoz('media', 'desligada') * 1.2 < pontosDaVoz('media', 'leve') && pontosDaVoz('media', 'leve') <= pontosDaVoz('media', 'forte'));
+teste('Ajuda não dá ponto a silêncio nem a voz bem fora do tom', Object.keys(AJUDAS).every((ajuda) => jogar(() => null, {}, { ajuda }).j.pontos === 0 && jogar((n) => n.midi + 2.6, {}, { ajuda, nivel: 'facil' }).j.contas.Perfeito === 0 && jogar(() => 69.5, {}, { ajuda }).j.pontos === 0));
+teste('Ímã: puxa muito de perto, pouco de longe e nada fora do alcance', puxar(0.4, AJUDAS.leve) < 0.1 && puxar(1.9, AJUDAS.leve) > 1.7 && puxar(3, AJUDAS.forte) === 3 && puxar(-1, AJUDAS.leve) === -0.5 && puxar(1, AJUDAS.desligada) === 1);
+const atrasada = (ajuda) => jogar((n, t) => { const antes = musica.notas[musica.notas.indexOf(n) - 1]; return t - n.inicio < 0.12 ? (antes ? antes.midi : null) : n.midi; }, {}, { ajuda });
+teste('Entrada um pouco atrasada não derruba nada', atrasada('leve').j.contas.Perfeito === atrasada('leve').blocos.length);
+teste('Falha curta da leitura não quebra a nota', (() => { const cortada = (ajuda) => jogar((n, t) => (Math.floor(t * 10) % 2 ? null : n.midi), {}, { ajuda }).j.contas.Perfeito; return cortada('leve') > cortada('desligada'); })());
+teste('Todo bloco é julgado uma vez só, com qualquer ajuda', Object.keys(AJUDAS).every((ajuda) => { const r = jogar((n) => n.midi, {}, { ajuda }); return r.saiu.length === r.blocos.length && new Set(r.saiu.map((x) => x.bloco)).size === r.blocos.length; }));
+
 const turnos = jogar((n) => n.midi, { turnos: true });
 const donos = turnos.blocos.map((b) => b.dono), deUm = donos.filter((d) => d === 0).length;
 teste('Turnos: a vez alterna e só troca entre frases', donos.includes(1) && turnos.blocos.every((b, i) => !i || b.dono === turnos.blocos[i - 1].dono || b.frase !== turnos.blocos[i - 1].frase), donos.join(''));

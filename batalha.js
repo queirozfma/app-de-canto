@@ -3,6 +3,14 @@
 'use strict';
 
 const NIVEIS = { facil: { nome: 'Fácil', folga: 1.5 }, normal: { nome: 'Normal', folga: 1 }, dificil: { nome: 'Difícil', folga: 0.5 } }; // semitons que a voz pode errar
+// Ajuda de mira: a voz não muda, só o ponto dela. ima: até quantos semitons a nota puxa. cedo e tarde: segundos de folga na entrada e na saída.
+// falha: silêncio curto depois de um acerto que não quebra a nota.
+const ERRO_MAXIMO = 1.8; // semitons: mais longe que isso a voz não conta, nem com a ajuda forte no nível fácil
+const AJUDAS = {
+  desligada: { nome: 'Desligada', ima: 0, curva: 0, cedo: 0, tarde: 0, falha: 0 },
+  leve: { nome: 'Leve', ima: 2, curva: 1, cedo: 0.06, tarde: 0.12, falha: 0.12 },
+  forte: { nome: 'Forte', ima: 2.5, curva: 1.5, cedo: 0.1, tarde: 0.2, falha: 0.2 },
+};
 // Cortes folgados: as notas das músicas prontas são automáticas, e a própria voz original fica só 61% a 71% do tempo dentro delas.
 const JULGAMENTOS = [{ nome: 'Perfeito', desde: 0.55, pontos: 100, energia: 0.08 }, { nome: 'Bom', desde: 0.22, pontos: 60, energia: 0.03 }, { nome: 'Passou', desde: 0, pontos: 0, energia: 0 }];
 const DEGRAUS = [{ desde: 20, vezes: 4 }, { desde: 10, vezes: 3 }, { desde: 4, vezes: 2 }, { desde: 0, vezes: 1 }]; // acertos seguidos
@@ -39,14 +47,14 @@ function montarBlocos(melodia, { turnos = false, ate = Infinity } = {}) {
 
 const multiplicador = (sequencia) => DEGRAUS.find((d) => sequencia >= d.desde).vezes;
 
-function criarJogador({ nome, nivel = 'normal', lado = 0, fator = 1 }) {
-  return { nome, nivel, lado, fator, pontos: 0, sequencia: 0, maior: 0, contas: { Perfeito: 0, Bom: 0, Passou: 0 }, energia: 0, turboAte: -1, proximo: 0, dentro: 0, anterior: null, julgados: new Map() };
+function criarJogador({ nome, nivel = 'normal', ajuda = 'desligada', lado = 0, fator = 1 }) {
+  return { nome, nivel, ajuda, lado, fator, pontos: 0, sequencia: 0, maior: 0, contas: { Perfeito: 0, Bom: 0, Passou: 0 }, energia: 0, turboAte: -1, proximo: 0, dentro: new Map(), ultimoAcerto: -1, mira: null, anterior: null, julgados: new Map() };
 }
 const emTurbo = (j, t) => t < j.turboAte;
 const acertoDoJogador = (j) => { const { Perfeito, Bom, Passou } = j.contas, todos = Perfeito + Bom + Passou; return todos ? Math.round(100 * (Perfeito + Bom) / todos) : 0; };
 
-function julgarBloco(j, bloco) {
-  const julgamento = JULGAMENTOS.find((x) => j.dentro / bloco.valendo >= x.desde), acertou = julgamento.pontos > 0;
+function julgarBloco(j, bloco, dentro) {
+  const julgamento = JULGAMENTOS.find((x) => dentro / bloco.valendo >= x.desde), acertou = julgamento.pontos > 0;
   j.sequencia = acertou ? j.sequencia + 1 : 0;
   j.maior = Math.max(j.maior, j.sequencia);
   j.contas[julgamento.nome]++;
@@ -55,7 +63,6 @@ function julgarBloco(j, bloco) {
   if (!turbo) j.energia = Math.min(1, j.energia + julgamento.energia * (bloco.especial ? 2 : 1));
   const ligouTurbo = j.energia >= 1; // dispara sozinho: ninguém está no teclado
   if (ligouTurbo) { j.energia = 0; j.turboAte = bloco.fim + DURA_TURBO; }
-  j.dentro = 0;
   j.julgados.set(bloco, julgamento.nome);
   return { nome: julgamento.nome, pontos, bloco, ligouTurbo, t: bloco.fim };
 }
@@ -64,11 +71,35 @@ function julgarBloco(j, bloco) {
 function fatoresJustos(blocos) {
   const maximos = [0, 1].map((lado) => {
     const j = criarJogador({ nome: '', lado });
-    for (const b of blocos) if (b.dono === null || b.dono === lado) { j.dentro = b.valendo; julgarBloco(j, b); }
+    for (const b of blocos) if (b.dono === null || b.dono === lado) julgarBloco(j, b, b.valendo);
     return j.pontos;
   });
   const media = (maximos[0] + maximos[1]) / 2;
   return maximos.map((m) => (m ? media / m : 1));
+}
+
+/** Puxa o desvio para a nota: perto, quase zera; no fim do alcance do ímã, não muda nada. @returns {number} semitons */
+function puxar(desvio, { ima, curva }) {
+  const longe = Math.abs(desvio);
+  return longe < ima ? desvio * (longe / ima) ** curva : desvio;
+}
+
+/**
+ * Onde a voz cai, já com a ajuda. Vale primeiro a nota de agora; se ela não bate, a que acabou há pouco e a que está para entrar.
+ * @returns {?{nota: object, bloco: object, midi: number, certo: boolean}} midi na oitava da nota; null se não há nota por perto
+ */
+function mirar(j, blocos, t, midi) {
+  const ajuda = AJUDAS[j.ajuda], perto = [];
+  for (let i = j.proximo; i < blocos.length && blocos[i].inicio - ajuda.cedo <= t; i++) {
+    if (blocos[i].dono !== null && blocos[i].dono !== j.lado) continue;
+    for (const nota of blocos[i].notas) if (t >= nota.inicio - ajuda.cedo && t < nota.fim + ajuda.tarde) perto.push({ nota, bloco: blocos[i], agora: t >= nota.inicio && t < nota.fim });
+  }
+  perto.sort((a, b) => b.agora - a.agora);
+  const miras = perto.map(({ nota, bloco, agora }) => {
+    const cru = midi === null ? 0 : window.Motor.comparar(midi, nota.midi).desvio, desvio = puxar(cru, ajuda), folga = NIVEIS[j.nivel].folga + (nota.folga > 0.5 ? 0.5 : 0);
+    return { nota, bloco, agora, midi: nota.midi + desvio, certo: midi !== null && Math.abs(cru) <= Math.max(ERRO_MAXIMO, folga) && Math.abs(desvio) <= folga };
+  });
+  return miras.find((m) => m.certo) || miras[0] || null;
 }
 
 /**
@@ -85,12 +116,15 @@ function ouvirJogador(j, blocos, t, midi) {
   while (j.proximo < blocos.length) {
     const b = blocos[j.proximo];
     if (b.dono !== null && b.dono !== j.lado) { j.proximo++; continue; }
-    if (t < b.fim) break;
-    julgados.push(julgarBloco(j, b));
+    if (t < b.fim + AJUDAS[j.ajuda].tarde) break;
+    julgados.push(julgarBloco(j, b, j.dentro.get(b) || 0));
+    j.dentro.delete(b);
     j.proximo++;
   }
-  const b = blocos[j.proximo], nota = b && midi !== null && b.notas.find((n) => t >= n.inicio && t < n.fim);
-  if (nota && Math.abs(window.Motor.comparar(midi, nota.midi).desvio) <= NIVEIS[j.nivel].folga + (nota.folga > 0.5 ? 0.5 : 0)) j.dentro += passou;
+  const mira = mirar(j, blocos, t, midi), falhou = midi === null && t - j.ultimoAcerto <= AJUDAS[j.ajuda].falha;
+  if (mira && midi !== null && mira.certo) j.ultimoAcerto = t;
+  if (mira && (mira.certo || (falhou && mira.agora))) j.dentro.set(mira.bloco, (j.dentro.get(mira.bloco) || 0) + passou);
+  j.mira = midi === null ? null : mira;
   return julgados;
 }
 
