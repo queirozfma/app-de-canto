@@ -365,7 +365,7 @@ function iniciarTela() {
   for (const i of [0, 1]) $('nivel' + i).value = 'normal';
   for (const id of CAMPOS) if (antes[id] !== undefined && !(id.startsWith('aparelho')) && ($(id).tagName !== 'SELECT' || [...$(id).options].some((o) => o.value === antes[id]))) $(id).value = antes[id];
   $('trocar').checked = !!antes.trocar;
-  $('guia').checked = !!antes.guia;
+  $('guia').checked = !!antes.guia || $('playback').checked; // o Playback pode vir ligado do modo de 1 jogador
   mudarAjuda(antes.ajuda !== false);
   if (antes.calibragem && antes.calibragem.pisos) calibragem = antes.calibragem;
   mostrarLigacao();
