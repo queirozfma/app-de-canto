@@ -31,7 +31,9 @@ body {
   background: radial-gradient(90% 60% at 50% 0, color-mix(in srgb, var(--certa) 9%, transparent), transparent), var(--fundo); color: var(--texto); font: 15px/1.35 var(--letra);
 }
 [hidden] { display: none !important; }
+#semMicrofone { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 9; margin: 0; max-width: 94vw; padding: 12px 22px; background: var(--visor); color: var(--texto); border: 2px solid var(--longe); border-radius: 6px; font-size: 1.35rem; font-weight: 700; text-align: center; box-shadow: 0 4px 18px #000; }
 :focus-visible { outline: 2px solid var(--voz); outline-offset: 2px; }
+button.chama { border-color: var(--certa); color: var(--certa); }
 
 /* Barra de cima */
 .topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 7px 10px; background: linear-gradient(var(--b1), var(--b2)); border: 1px solid var(--borda); border-radius: 4px; box-shadow: inset 0 1px #ffffff1f; }

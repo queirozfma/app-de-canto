@@ -40,6 +40,8 @@ $('medir').onclick = medir;
 $('parar').onclick = () => { encerrar(); desenhar(-1, null); avisar('Parado. O microfone está desligado.'); };
 $('volume').oninput = () => { if (sessao && sessao.saida) sessao.saida.gain.value = volumeMelodia(); };
 $('atraso').oninput = () => guardarAtraso(Number($('atraso').value));
+if (navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange', () => { if (!sessao) reverAtraso(); });
+reverAtraso();
 window.Tema.aoMudar(() => { if (!sessao) { desenhar(...ultimoDesenho); window.Tema.onda($('onda')); } });
 window.Tema.onda($('onda'));
 new ResizeObserver(() => { if (!sessao) desenhar(...ultimoDesenho); }).observe($('linha'));

@@ -19,7 +19,6 @@ function guardarEscolhas() {
   try { localStorage.setItem(GUARDADO, JSON.stringify({ ...tudo, trocar: $('trocar').checked, guia: $('guia').checked, ajuda: ajudaLigada, calibragem })); } catch { /* vale só nesta vez */ }
 }
 function lerEscolhas() { try { return JSON.parse(localStorage.getItem(GUARDADO)) || {}; } catch { return {}; } }
-const lerAtraso = () => { try { return Number(localStorage.getItem('canto-atraso') || 0); } catch { return 0; } };
 function encher(id, opcoes) {
   const antes = $(id).value;
   $(id).replaceChildren(...opcoes.map(([valor, nome]) => { const o = document.createElement('option'); o.value = valor; o.textContent = nome; return o; }));
@@ -51,7 +50,8 @@ function mostrarLigacao() {
   $('rotuloAparelho1').hidden = modo !== 'dois';
   $('rotuloTrocar').hidden = modo === 'turnos';
   [0, 1].forEach((i) => { $('medidorNome' + i).textContent = modo === 'turnos' ? 'Canal ' + (i + 1) : nomeDe(i); $('medidor' + i).lastElementChild.style.left = Math.min(98, larguraDe(medidas().pisos[i])) + '%'; });
-  $('atrasoTexto').textContent = $('atraso').value === '0' ? 'automático' : $('atraso').value + ' ms';
+  $('atraso').value = window.Atraso.ler() || 0;
+  $('atrasoTexto').textContent = window.Atraso.texto(window.Atraso.ler());
 }
 
 async function procurar() {
@@ -96,6 +96,8 @@ async function abrirMicrofones() {
   const minha = vez;
   const nova = await abrirEntrada(escolhaDeMic(), () => { if (entrada === nova) { pararTudo(); avisar('Um microfone foi desligado. Confira o cabo.', true); } });
   if (minha !== vez) { nova.fechar(); return null; }
+  await window.Atraso.acharSaida(); // com o microfone liberado, o nome da caixa aparece
+  mostrarLigacao();
   if (escolhaDeMic().trocar) nova.lados.reverse();
   return nova;
 }
@@ -203,10 +205,39 @@ function pararTudo() {
   vez++;
   if (jogo) cancelAnimationFrame(jogo.quadro);
   jogo = null;
+  window.Atraso.avisarMudo('');
   soltarMicrofones();
   $('passoDoTeste').textContent = '';
   $('jogo').hidden = true;
   $('fim').hidden = true;
+}
+
+// ---------- Medir atraso ----------
+async function medirAtraso() {
+  pararTudo();
+  const minha = vez;
+  $('comecar').disabled = $('testar').disabled = $('medir').disabled = true;
+  try {
+    entrada = await abrirMicrofones();
+    if (!entrada || minha !== vez) return;
+    avisar('Vão tocar 10 cliques. Deixe o microfone perto da caixa ou bata palma junto com eles.');
+    const { ctx } = entrada, volume = ctx.createGain();
+    volume.gain.value = Math.max(0.1, volumeDaMusica());
+    volume.connect(ctx.destination);
+    const medida = window.Atraso.criarMedida(ctx, volume);
+    let fim = null;
+    while (!fim) {
+      await new Promise((r) => setTimeout(r, 15));
+      if (minha !== vez) return;
+      const vozes = lerVozes(entrada);
+      mostrarMedidores(vozes);
+      fim = medida.ouvir(entrada.amostras[vozes[1].forca > vozes[0].forca ? 1 : 0]);
+    }
+    if (fim.ms === null) { avisar('Não deu para medir: ouvi poucos cliques ou fora do ritmo. Aumente o volume, chegue o microfone mais perto da caixa e tente de novo.', true); return; }
+    window.Atraso.guardar(fim.ms);
+    avisar('Atraso medido: ' + window.Atraso.texto(fim.ms) + '. Já podem cantar.');
+  } catch (e) { if (minha === vez) avisar(explicarMicrofone(e), true); }
+  finally { $('testar').disabled = $('medir').disabled = false; if (minha === vez) { soltarMicrofones(); mostrarLigacao(); } }
 }
 
 // ---------- Partida ----------
@@ -231,7 +262,7 @@ function montarJogo(m) {
   const turnos = $('modo').value === 'turnos', blocos = montarBlocos(m.melodia, { turnos, ate: Number($('duracao').value) || Infinity }).filter((b) => b.fim <= m.som.duration), fatores = fatoresJustos(blocos);
   const ini = Math.max(0, blocos[0].inicio - 4), fim = Math.min(m.som.duration, blocos[blocos.length - 1].fim + 2), zero = entrada.ctx.currentTime + 3.2;
   const jogadores = [0, 1].map((i) => criarJogador({ nome: nomeDe(i), nivel: $('nivel' + i).value, ajuda: ajudaLigada ? 'ligada' : 'desligada', lado: i, fator: fatores[i] }));
-  jogo = { melodia: m.melodia, blocos, turnos, jogadores, faixa: faixaDaPista(blocos), ini, fim, zero, mostrados: [0, 0], rastros: [[], []], flashes: [[], []], subiu: [0, 0], faixaDoMeio: null, naFrente: null, atraso: lerAtraso(), medidas: medidas() };
+  jogo = { melodia: m.melodia, blocos, turnos, jogadores, faixa: faixaDaPista(blocos), ini, fim, zero, mostrados: [0, 0], rastros: [[], []], flashes: [[], []], subiu: [0, 0], faixaDoMeio: null, naFrente: null, atraso: window.Atraso.ler(), vigias: [0, 1].map(window.Atraso.criarVigia), medidas: medidas() };
   jogo.fontes = tocarTrecho(entrada.ctx, m, ini, zero, volumeDaMusica());
   $('fim').hidden = true;
   $('jogo').hidden = false;
@@ -248,10 +279,20 @@ function vozesDosJogadores(j, vozes) {
   return [midi, midi];
 }
 
+// Avisa na tela quando a voz de alguém não chega ao PC. Nos turnos há um microfone só.
+function vigiarMicrofones(j, lidas, t) {
+  const canta = !!M.notaEm(j.melodia, t), agora = performance.now() / 1000;
+  if (j.turnos) return window.Atraso.avisarMudo(j.vigias[0](agora, Math.max(...lidas.map((v) => v.forca)), canta) ? 'o microfone' : '');
+  const mudos = j.jogadores.filter((_, i) => j.vigias[i](agora, lidas[i].forca, canta)).map((p) => p.nome);
+  window.Atraso.avisarMudo(mudos.length ? 'o microfone de ' + mudos.join(' e ') : '');
+}
+
 function quadroDoJogo(j) {
-  const { ctx } = entrada, passou = ctx.currentTime - j.zero, saida = ctx.outputLatency || ctx.baseLatency || 0;
-  const tela = j.ini + passou - saida, voz = j.ini + passou - (j.atraso ? j.atraso / 1000 : saida + entrada.latencia) - entrada.amostras[0].length / ctx.sampleRate / 2;
-  vozesDosJogadores(j, lerVozes(entrada)).forEach((midi, i) => {
+  const { ctx } = entrada, passou = ctx.currentTime - j.zero, { saida, total } = window.Atraso.caminho(ctx, entrada.latencia, j.atraso);
+  const tela = j.ini + passou - saida, voz = j.ini + passou - total - entrada.amostras[0].length / ctx.sampleRate / 2;
+  const lidas = lerVozes(entrada);
+  vigiarMicrofones(j, lidas, voz);
+  vozesDosJogadores(j, lidas).forEach((midi, i) => {
     const jogador = j.jogadores[i];
     if (voz >= j.ini) for (const r of ouvirJogador(jogador, j.blocos, voz, midi, j.jogadores[1 - i].pontos)) festejar(j, i, r);
     guardarRastro(j, i, voz);
@@ -291,6 +332,7 @@ function terminar(j) {
   jogo = null;
   j.fontes.forEach((f) => f.stop());
   soltarMicrofones();
+  window.Atraso.avisarMudo('');
   const ganhou = vencedor(j.jogadores);
   $('fimTitulo').textContent = ganhou === null ? 'Empate!' : j.jogadores[ganhou].nome + ' venceu!';
   $('fimTitulo').style.color = ganhou === null ? CLARO : CORES_DO_LADO[ganhou];
@@ -319,7 +361,6 @@ function iniciarTela() {
   $('guia').checked = !!antes.guia;
   mudarAjuda(antes.ajuda !== false);
   if (antes.calibragem && antes.calibragem.pisos) calibragem = antes.calibragem;
-  $('atraso').value = lerAtraso();
   mostrarLigacao();
   reencontrar(antes);
 }
@@ -334,7 +375,10 @@ async function reencontrar(antes) {
   mostrarLigacao();
 }
 for (const id of [...CAMPOS, 'trocar', 'guia']) $(id).addEventListener('change', () => { mostrarLigacao(); guardarEscolhas(); });
-$('atraso').oninput = () => { try { localStorage.setItem('canto-atraso', $('atraso').value); if ($('atraso').value === '0') localStorage.removeItem('canto-atraso'); } catch { /* vale só nesta vez */ } mostrarLigacao(); };
+$('atraso').oninput = () => { window.Atraso.guardar(Number($('atraso').value)); mostrarLigacao(); };
+$('medir').onclick = medirAtraso;
+if (navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange', () => window.Atraso.acharSaida().then(mostrarLigacao));
+window.Atraso.acharSaida().then(mostrarLigacao);
 for (const b of document.querySelectorAll('.ajuda')) b.onclick = () => { mudarAjuda(!ajudaLigada); guardarEscolhas(); b.blur(); };
 $('procurar').onclick = procurar;
 $('testar').onclick = testar;

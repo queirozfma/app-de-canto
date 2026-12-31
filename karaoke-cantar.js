@@ -189,7 +189,7 @@ function demonstrar() {
   });
 }
 
-// ---------- Medir atraso: cliques no fone, palmas no microfone ----------
+// ---------- Medir atraso: cliques na caixa, ouvidos pelo microfone (atraso.js) ----------
 async function medir() {
   if (Number($('volume').value) === 0) { avisar('Aumente o volume da melodia para ouvir os cliques.', true); return; }
   const s = await abrirMicrofone();
@@ -197,31 +197,16 @@ async function medir() {
   zerarVoz();
   desenhar(-1, null);
   s.semPausa = true; // parar no meio estragaria a medida
-  const primeiro = s.ctx.currentTime + 1, cliques = [], palmas = [];
-  for (let i = 0; i < 10; i++) {
-    const t = primeiro + i * 0.8;
-    tocar(s, 84, t, t + 0.05, 'sine');
-    if (i >= 2) cliques.push(t); // os dois primeiros são para pegar o ritmo
-  }
-  let fundo = 0.005;
-  avisar('Bata palma junto com os cliques.');
+  const medida = window.Atraso.criarMedida(s.ctx, s.saida);
+  avisar('Vão tocar 10 cliques. Deixe o microfone perto da caixa ou bata palma junto com eles.');
   comecar(s, () => {
-    const agora = s.ctx.currentTime;
     s.analisador.getFloatTimeDomainData(s.amostras);
-    const forca = M.volume(s.amostras);
-    mostrarNivel(forca);
-    const limite = Math.max(0.03, fundo * 6);
-    const i = s.amostras.findIndex((x) => Math.abs(x) > limite);
-    if (i < 0) fundo = fundo * 0.95 + forca * 0.05;
-    else {
-      const quando = agora - (s.amostras.length - i) / s.ctx.sampleRate;
-      if (!palmas.length || quando - palmas[palmas.length - 1] > 0.3) palmas.push(quando);
-    }
-    if (agora < cliques[cliques.length - 1] + 0.7) return;
+    mostrarNivel(M.volume(s.amostras));
+    const fim = medida.ouvir(s.amostras);
+    if (!fim) return;
     encerrar();
-    const atraso = M.calcularAtraso(cliques, palmas);
-    if (atraso === null) return avisar('Não deu para medir: ouvi poucas palmas ou fora do ritmo. Tente de novo, mais perto do microfone.', true);
-    guardarAtraso(Math.min(500, Math.round(atraso * 100) * 10));
-    avisar('Atraso ajustado para ' + atrasoManual + ' ms. Já pode cantar.');
+    if (fim.ms === null) return avisar('Não deu para medir: ouvi poucos cliques ou fora do ritmo. Aumente o volume, chegue o microfone mais perto da caixa e tente de novo.', true);
+    guardarAtraso(fim.ms);
+    avisar('Atraso medido: ' + window.Atraso.texto(fim.ms) + '. Já pode cantar.');
   });
 }

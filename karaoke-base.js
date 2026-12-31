@@ -19,24 +19,27 @@ const COR_ESTADO = { get certo() { return CORES.voz; }, get perto() { return COR
 // ---------- Estado ----------
 let sessao = null;    // o que está rodando agora: canto, demonstração ou medição
 let tentativa = 0;    // evita que um pedido de microfone antigo volte depois de Parar
-let atrasoManual = lerAtraso(); // em ms; null = estimado pelo navegador
+let atrasoManual = window.Atraso.ler(); // em ms; null = estimado pelo navegador
 let pontos = [];      // voz ao longo da música: { t, altura, estado }
 let recentes = [];    // últimas leituras, para suavizar
 let porFrase = [];    // acerto de cada frase, para mostrar onde saiu do tom
 let gravacao = null;  // última voz guardada para o replay; vive só na memória
 let corridaPronta = null; // som já preparado para o tom, a velocidade e o trecho escolhidos
 
-function lerAtraso() {
-  try { const v = localStorage.getItem('canto-atraso'); return v === null ? null : Number(v); } catch { return null; }
+// Cada caixa ou fone tem o seu atraso: ao trocar de saída no Windows, vale o que foi medido nela.
+async function reverAtraso() {
+  await window.Atraso.acharSaida();
+  atrasoManual = window.Atraso.ler();
+  mostrarAtraso();
 }
 function guardarAtraso(ms) {
-  atrasoManual = ms;
-  try { localStorage.setItem('canto-atraso', ms); } catch { /* sem espaço para guardar: vale só nesta vez */ }
+  atrasoManual = ms || null;
+  window.Atraso.guardar(ms);
   mostrarAtraso();
 }
 function mostrarAtraso() {
   $('atraso').value = atrasoManual ?? 0;
-  $('atrasoTexto').textContent = atrasoManual === null ? 'automático' : atrasoManual + ' ms';
+  $('atrasoTexto').textContent = window.Atraso.texto(atrasoManual);
 }
 function avisar(texto, erro) { $('aviso').textContent = texto; $('aviso').className = erro ? 'erro' : ''; }
 function travar(rodando) {
@@ -67,6 +70,7 @@ async function abrirMicrofone() {
     if (minha !== tentativa) { fluxo.getTracks().forEach((f) => f.stop()); return null; }
     ctx = new AudioContext({ latencyHint: 'interactive' });
     await ctx.resume();
+    await reverAtraso();
     if (minha !== tentativa) { fluxo.getTracks().forEach((f) => f.stop()); ctx.close(); return null; }
     const analisador = ctx.createAnalyser();
     analisador.fftSize = ctx.sampleRate > 50000 ? 4096 : 2048;
@@ -76,7 +80,7 @@ async function abrirMicrofone() {
     saida.gain.value = volumeMelodia();
     saida.connect(ctx.destination);
     const faixa = fluxo.getAudioTracks()[0];
-    const s = { ctx, fluxo, fonteMic, analisador, saida, amostras: new Float32Array(analisador.fftSize), entrada: faixa.getSettings().latency || 0.01 };
+    const s = { vigia: window.Atraso.criarVigia(), ctx, fluxo, fonteMic, analisador, saida, amostras: new Float32Array(analisador.fftSize), entrada: faixa.getSettings().latency || 0.01 };
     faixa.onended = () => { if (sessao === s) { encerrar(); avisar('O microfone foi desconectado.', true); } };
     return s;
   } catch (e) {
@@ -88,8 +92,8 @@ async function abrirMicrofone() {
 }
 
 const volumeMelodia = () => (Number($('volume').value) / 100) ** 2 * (audio ? 1 : 0.6);
-const atrasoSaida = (s) => s.ctx.outputLatency || s.ctx.baseLatency || 0;
-const atrasoTotal = (s) => atrasoManual === null ? atrasoSaida(s) + s.entrada : atrasoManual / 1000;
+const atrasoSaida = (s) => window.Atraso.caminho(s.ctx, s.entrada, atrasoManual).saida;
+const atrasoTotal = (s) => window.Atraso.caminho(s.ctx, s.entrada, atrasoManual).total;
 
 function tocar(s, midi, inicio, fim, forma = 'triangle') {
   const osc = s.ctx.createOscillator(), g = s.ctx.createGain();
@@ -106,6 +110,7 @@ function tocar(s, midi, inicio, fim, forma = 'triangle') {
 
 function encerrar() {
   tentativa++;
+  window.Atraso.avisarMudo('');
   if (sessao) {
     if (sessao.canto && pontos.length && $('pontuar').checked) registrar(); // cantou alguma coisa, mesmo sem acertar
     if (sessao.gravador) { guardarVoz(sessao); sessao.gravador.parar(); }

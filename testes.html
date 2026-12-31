@@ -70,6 +70,7 @@ const cl = [1, 2, 3, 4, 5, 6, 7, 8];
 const perto = (a, b) => a !== null && Math.abs(a - b) < 0.006;
 teste('Atraso de 180 ms é medido', perto(M.calcularAtraso(cl, cl.map((x, i) => x + 0.18 + (i % 2 ? 0.004 : -0.004))), 0.18), '');
 teste('Palma perdida não atrapalha', perto(M.calcularAtraso(cl, cl.slice(2).map((x) => x + 0.18)), 0.18), '');
+teste('Caixa Bluetooth: atraso de 720 ms cabe na medida longa', perto(M.calcularAtraso(cl.map((x) => x * 2), cl.map((x) => x * 2 + 0.72), 1), 0.72), '');
 teste('Poucas palmas: não inventa atraso', M.calcularAtraso(cl, [1.2, 2.2]) === null, '');
 teste('Palmas fora de ritmo: não inventa atraso', M.calcularAtraso(cl, [1, 2.4, 3.1, 4.45, 5.05, 6.3, 7.48, 8.2]) === null, '');
 

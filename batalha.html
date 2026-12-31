@@ -29,7 +29,8 @@
     <div class="campos"><button id="procurar">Procurar microfones</button><label>Ligação <select id="modo"></select></label>
       <label id="rotuloAparelho0">Aparelho <select id="aparelho0"></select></label><label id="rotuloAparelho1">Aparelho do jogador 2 <select id="aparelho1"></select></label>
       <label id="rotuloTrocar"><input type="checkbox" id="trocar"> Trocar os lados</label>
-      <label>Atraso da caixa de som <input type="range" id="atraso" min="0" max="500" step="10" value="0"> <span id="atrasoTexto"></span></label></div>
+      <label>Atraso da caixa de som <input type="range" id="atraso" min="0" max="1000" step="10" value="0"> <span id="atrasoTexto"></span></label>
+      <button id="medir" class="chama">Medir atraso</button></div>
     <div class="dupla medidores">
       <div class="jogador um"><b id="medidorNome0"></b><div class="medidor" id="medidor0"><i></i><s></s></div><span id="medidorNota0"></span></div>
       <div class="jogador dois"><b id="medidorNome1"></b><div class="medidor" id="medidor1"><i></i><s></s></div><span id="medidorNota1"></span></div>
@@ -49,6 +50,7 @@
 <script src="musicas/batalha.js"></script>
 <script src="musica-som.js"></script>
 <script src="batalha.js"></script>
+<script src="atraso.js"></script>
 <script src="batalha-mic.js"></script>
 <script src="batalha-palco.js"></script>
 <script src="batalha-tela.js"></script>

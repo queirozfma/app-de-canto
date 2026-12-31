@@ -65,4 +65,13 @@ teste('Fila: tentar só no erro, cantar só na pronta, e a que anda não sai', [
 teste('Fila: o botão faz o que cabe na hora', [botaoDaFila(filaCom(false), comecando), botaoDaFila(filaCom(true, 'andando'), comecando), botaoDaFila(filaCom(true, 'andando'), coladas), botaoDaFila(filaCom(false, 'esperando'), comecando), botaoDaFila(filaCom(false, 'erro', 'erro'), comecando)].map((b) => b.texto).join('|') === 'Iniciar||Pôr na fila|Iniciar|Tentar de novo as que pararam');
 teste('Fila: o cabeçalho conta quantas faltam', [filaCom(true, 'pronta', 'andando', 'esperando'), filaCom(true, 'andando'), filaCom(false, 'esperando'), filaCom(false, 'erro'), filaCom(false, 'pronta')].map(textoDoCabecalho).join('|') === 'Preparando: faltam 2|Preparando: falta 1|Músicas novas: fila parada|Músicas novas: 1 com erro|Pôr música nova');
 
+// ---------- Atraso e microfone mudo ----------
+const vigiar = (forca, canta = () => true) => { const v = window.Atraso.criarVigia(), visto = []; for (let t = 0; t < 20; t += 1 / 60) visto.push(v(t, forca(t), canta(t))); return (t) => visto[Math.round(t * 60)]; };
+teste('Microfone mudo: avisa depois de 4 s de canto sem voz', (() => { const v = vigiar(() => 0.001); return !v(3.8) && v(4.2) && v(15); })());
+teste('Microfone mudo: some quando a voz chega e não volta em pausa de quem canta', (() => { const v = vigiar((t) => (t > 6 && t < 7 ? 0.05 : 0.001)); return v(5) && !v(6.1) && !v(15); })());
+teste('Microfone mudo: cabo solto no meio avisa', (() => { const v = vigiar((t) => (t < 3 ? 0.05 : 0)); return !v(6.5) && v(7.5); })());
+teste('Microfone mudo: fora da hora de cantar não avisa', !vigiar(() => 0, () => false)(19));
+teste('Atraso: sem medida vale o navegador, com medida vale ela', (() => { const ctx = { outputLatency: 0.03 }, a = window.Atraso.caminho(ctx, 0.01, null), b = window.Atraso.caminho(ctx, 0.01, 300); return a.saida === 0.03 && Math.abs(a.total - 0.04) < 1e-9 && Math.abs(b.saida - 0.29) < 1e-9 && b.total === 0.3; })());
+teste('Atraso: o nome da saída vem sem "Padrão"', window.Atraso.semPrefixo('Padrão - Caixa (Teste)') === 'Caixa (Teste)' && window.Atraso.semPrefixo('Default - Caixa') === 'Caixa' && window.Atraso.semPrefixo('Caixa') === 'Caixa');
+
 document.getElementById('total').textContent = `${certos} de ${todos} passaram.`;

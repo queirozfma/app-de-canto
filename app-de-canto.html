@@ -74,8 +74,8 @@
   </section>
   <section class="grupo"><h2>Microfone</h2>
     <span id="nivel" title="Volume do microfone"><b></b></span>
-    <label>Atraso <input id="atraso" type="range" min="0" max="500" step="10" value="0"><output id="atrasoTexto"></output></label>
-    <button id="medir">Medir atraso</button>
+    <label>Atraso <input id="atraso" type="range" min="0" max="1000" step="10" value="0"><output id="atrasoTexto"></output></label>
+    <button id="medir" class="chama">Medir atraso</button>
     <button id="demo">Ver sem cantar</button>
     <select id="tipoDemo" aria-label="Tipo de voz simulada">
       <option value="certo">voz afinada</option>
@@ -124,6 +124,7 @@
 <script src="som.js"></script>
 <script src="musicas/lista.js"></script>
 <script src="musica-som.js"></script>
+<script src="atraso.js"></script>
 <script src="karaoke-base.js"></script>
 <script src="karaoke-frase.js"></script>
 <script src="karaoke-cantar.js"></script>

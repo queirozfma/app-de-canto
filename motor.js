@@ -86,10 +86,10 @@
   }
 
   // Compara a hora dos cliques com a hora das palmas. Devolve o atraso em segundos, ou null se não deu para confiar.
-  function calcularAtraso(cliques, palmas) {
+  function calcularAtraso(cliques, palmas, ate = 0.5) {
     const atrasos = [];
     for (const c of cliques) {
-      const p = palmas.find((x) => x - c > -0.1 && x - c < 0.5);
+      const p = palmas.find((x) => x - c > -0.1 && x - c < ate);
       if (p !== undefined) atrasos.push(p - c);
     }
     if (atrasos.length < 5) return null;

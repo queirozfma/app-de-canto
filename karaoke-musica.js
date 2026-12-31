@@ -125,7 +125,8 @@ function mostrarNivel(forca) { $('nivel').firstElementChild.style.width = Math.m
 
 // tTela: ponto da música que Felipe está ouvindo. tVoz: ponto da música que a voz captada estava cantando.
 function quadro(tTela, tVoz, amostras, taxa) {
-  mostrarNivel(M.volume(amostras));
+  const forca = M.volume(amostras);
+  mostrarNivel(forca);
   window.Tema.onda($('onda'), amostras);
   const afinando = sessao && sessao.afinador;
   let lida = M.detectarNota(amostras, taxa, quemFaz());
@@ -145,6 +146,7 @@ function quadro(tTela, tVoz, amostras, taxa) {
     Object.assign(voz, M.comparar(voz.midi, alvo.midi, alvo.folga));
     pontos.push({ t: tVoz, altura: alvo.midi + voz.desvio, estado: voz.estado });
   }
+  if (sessao && sessao.vigia && !sessao.afinador) window.Atraso.avisarMudo(sessao.vigia(performance.now() / 1000, forca, !!alvo || melodia.livre) ? 'o microfone' : '');
   const valendo = tVoz >= 0 && tVoz < melodia.fim && (melodia.livre ? !!(voz && melodia.escala) : !!(alvo && !alvo.semTom));
   M.somarPontos(placar, tVoz, voz && voz.estado, valendo);
   if (valendo && alvo) {
