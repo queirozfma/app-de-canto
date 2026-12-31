@@ -70,6 +70,8 @@ teste('Fila: o cabeçalho conta quantas faltam', [filaCom(true, 'pronta', 'andan
   const saidas = { lista: [{ id: 'a', nome: 'Placa' }, { id: 'b', nome: 'Fone' }], daMusica: 'Placa' }, conferir = window.Fone.conferirFone;
   teste('Fone: acha pelo número e, se ele mudou, pelo nome', conferir(saidas, { id: 'b', nome: 'Fone' }).id === 'b' && conferir(saidas, { id: 'velho', nome: 'Fone' }).id === 'b');
   teste('Fone: desligado ou igual à saída da música fica sem saída', conferir(saidas, { id: 'x', nome: 'Sumiu' }).id === null && conferir(saidas, { id: 'a', nome: 'Placa' }).id === null && conferir(saidas, { id: '', nome: '' }).id === null);
+  const achar = window.Fone.acharFone, tres = { lista: [{ id: 'a', nome: 'Placa' }, { id: 'm', nome: 'Monitor' }, { id: 'r', nome: 'Alto-falantes (Realtek(R) Audio)' }], daMusica: 'Placa' };
+  teste('Playback: prefere o fone já usado, depois o do PC, e nunca a saída da música', achar(tres, { id: 'm', nome: 'Monitor' }).id === 'm' && achar(tres, { id: '', nome: '' }).id === 'r' && achar({ lista: [tres.lista[0]], daMusica: 'Placa' }, { id: 'a', nome: 'Placa' }) === null);
 }
 
 // ---------- Atraso e microfone mudo ----------

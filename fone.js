@@ -178,7 +178,13 @@ window.Fone = (() => {
     finally { if (ctx) ctx.close(); }
   }
 
-  /** Monta os controles dentro do elemento dado. */
+  /** A saída mais provável de ser o fone: a já usada, depois a que tem nome de fone, depois a do próprio PC, depois qualquer outra. */
+  function acharFone({ lista, daMusica }, { id, nome }) {
+    const outras = lista.filter((d) => d.nome !== daMusica);
+    return outras.find((d) => d.id === id) || (nome && outras.find((d) => d.nome === nome)) || outras.find((d) => /fone|headphone|headset/i.test(d.nome)) || outras.find((d) => /realtek|high definition audio device/i.test(d.nome)) || outras[0] || null;
+  }
+
+  /** Monta os controles dentro do elemento dado. A caixinha "playback" da página liga e desliga a voz só no fone com um clique. */
   function montarPainel(onde) {
     const modo = criar('select', { id: 'foneModo' }, ...Object.entries(MODOS).map(([value, textContent]) => criar('option', { value, textContent })));
     const saida = criar('select', { id: 'foneSaida' }), dica = criar('span', { id: 'foneDica', className: 'dica' });
@@ -201,8 +207,25 @@ window.Fone = (() => {
       if (pedir && !outras.length) dizer('O Windows só mostra uma saída de som. Ligue o fone em outra saída do PC, ou use a saída direita da placa.');
     };
     modo.value = escolha.modo;
+    const playback = document.getElementById('playback');
+    const pintarBotao = () => { if (playback) playback.checked = escolha.modo !== 'juntas'; };
+    const contar = (escrito, erro) => { dizer(escrito); mostrarFaixa(escrito); if (erro) dica.setAttribute('role', 'alert'); };
+    async function ligarPlayback() {
+      if (escolha.modo !== 'juntas') { modo.value = 'juntas'; modo.onchange(); contar('Playback desligado: a voz original volta a sair junto com a música.'); return; }
+      playback.disabled = true;
+      try {
+        let achadas = await listarSaidas();
+        if (!achadas.lista.length) { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((f) => f.stop()); achadas = await listarSaidas(); }
+        const fone = acharFone(achadas, escolha);
+        if (fone) { escolha.id = fone.id; escolha.nome = fone.nome; }
+        modo.value = fone ? 'outra' : 'placa'; modo.onchange();
+        contar(fone ? 'Playback ligado: a voz original sai só em "' + fone.nome + '". Se o fone está em outro lugar, troque em "Fone".' : 'Só achei uma saída de som. Tire da placa o cabo da saída 2 (R) da caixa, senão a voz original sai nela também.', !fone);
+      } catch (e) { contar('Não consegui ligar o playback: ' + e.message, true); }
+      finally { playback.disabled = false; pintarBotao(); }
+    }
+    if (playback) playback.onchange = ligarPlayback;
     modo.onchange = () => {
-      escolha.modo = modo.value; guardar(); mostrar();
+      escolha.modo = modo.value; guardar(); mostrar(); pintarBotao();
       const guia = document.getElementById('guia');
       if (escolha.modo !== 'juntas' && guia && !guia.checked) { guia.checked = true; guia.dispatchEvent(new Event('change')); } // quem liga o fone quer a voz
       encher(true).catch((e) => dizer('Não consegui listar as saídas de som: ' + e.message));
@@ -211,11 +234,11 @@ window.Fone = (() => {
     testarFone.onclick = () => bipar(true, dizer);
     testarCaixa.onclick = () => bipar(false, dizer);
     onde.append(criar('label', {}, 'Voz guia sai ', modo), rotuloSaida, soFone, dica);
-    mostrar();
+    mostrar(); pintarBotao();
     if (navigator.mediaDevices) { encher(false).catch(() => {}); navigator.mediaDevices.addEventListener('devicechange', () => encher(false).catch(() => {})); }
   }
   /** Trocar de saída no meio do canto confundiria os relógios. */
-  const travar = (sim) => { for (const id of ['foneModo', 'foneSaida']) { const e = document.getElementById(id); if (e) e.disabled = sim; } };
+  const travar = (sim) => { for (const id of ['foneModo', 'foneSaida', 'playback']) { const e = document.getElementById(id); if (e) e.disabled = sim; } };
 
-  return { abrir, montarPainel, travar, conferirFone };
+  return { abrir, montarPainel, travar, conferirFone, acharFone };
 })();

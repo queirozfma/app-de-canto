@@ -167,3 +167,4 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #achados small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--apagado); }
 #achados .usado { color: var(--certa); }
 #achados[hidden], #buscaSom[hidden] { display: none; }
+#rotuloGuia[hidden] + #rotuloPlayback { display: none; }
