@@ -36,8 +36,8 @@ function tocarVolta(s, c, zero, comGuia) {
   if (c.som) {
     por(c.som, s.saida);
     if (c.voz && comGuia) {
-      if (!s.guia) { s.guia = s.ctx.createGain(); s.guia.gain.value = $('guia').checked ? 1 : 0; s.guia.connect(s.saida); }
-      por(c.voz, s.guia);
+      s.fone.ligar($('guia').checked);
+      s.fone.tocarGuia({ voz: c.voz, musica: c.som, zero, ritmo: c.ritmo });
     }
     return;
   }

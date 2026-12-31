@@ -146,6 +146,7 @@ function quadro(tTela, tVoz, amostras, taxa) {
     Object.assign(voz, M.comparar(voz.midi, alvo.midi, alvo.folga));
     pontos.push({ t: tVoz, altura: alvo.midi + voz.desvio, estado: voz.estado });
   }
+  if (sessao && sessao.fone) sessao.fone.acompanhar(!alvo);
   if (sessao && sessao.vigia && !sessao.afinador) window.Atraso.avisarMudo(sessao.vigia(performance.now() / 1000, forca, !!alvo || melodia.livre) ? 'o microfone' : '');
   const valendo = tVoz >= 0 && tVoz < melodia.fim && (melodia.livre ? !!(voz && melodia.escala) : !!(alvo && !alvo.semTom));
   M.somarPontos(placar, tVoz, voz && voz.estado, valendo);

@@ -44,6 +44,7 @@ function mostrarAtraso() {
 function avisar(texto, erro) { $('aviso').textContent = texto; $('aviso').className = erro ? 'erro' : ''; }
 function travar(rodando) {
   for (const id of ['cantar', 'livre', 'abrir', 'prontas', 'quem', 'rodada', 'voltar', 'medir', 'demo', 'tipoDemo', 'tom', 'vel', 'treino', 'de', 'ate', 'guardar', 'replay', 'salvar', 'tocador', 'tomPife', 'acharTom', 'afinador', 'editar', 'porLetra', 'novaAbrir']) $(id).disabled = rodando;
+  window.Fone.travar(rodando);
   $('parar').disabled = !rodando;
   $('pausar').disabled = true; // comecar() libera, quando a sessão tem som para congelar
   $('pausar').textContent = $('ltPausar').textContent = 'Pausar';
@@ -78,9 +79,11 @@ async function abrirMicrofone() {
     fonteMic.connect(analisador); // só para análise: não vai para a caixa de som
     const saida = ctx.createGain();
     saida.gain.value = volumeMelodia();
-    saida.connect(ctx.destination);
-    const faixa = fluxo.getAudioTracks()[0];
-    const s = { vigia: window.Atraso.criarVigia(), ctx, fluxo, fonteMic, analisador, saida, amostras: new Float32Array(analisador.fftSize), entrada: faixa.getSettings().latency || 0.01 };
+    const faixa = fluxo.getAudioTracks()[0], entrada = faixa.getSettings().latency || 0.01;
+    const fone = await window.Fone.abrir(ctx, { entrada, junto: volumeMelodia });
+    if (minha !== tentativa) { fone.fechar(); fluxo.getTracks().forEach((f) => f.stop()); ctx.close(); return null; }
+    saida.connect(fone.musica);
+    const s = { vigia: window.Atraso.criarVigia(), ctx, fluxo, fonteMic, analisador, saida, amostras: new Float32Array(analisador.fftSize), entrada, fone };
     faixa.onended = () => { if (sessao === s) { encerrar(); avisar('O microfone foi desconectado.', true); } };
     return s;
   } catch (e) {
@@ -117,6 +120,7 @@ function encerrar() {
     if (sessao.canto && $('pontuar').checked) mostrarFracos();
     cancelAnimationFrame(sessao.quadro);
     if (sessao.fluxo) sessao.fluxo.getTracks().forEach((f) => { f.onended = null; f.stop(); });
+    if (sessao.fone) sessao.fone.fechar();
     if (sessao.ctx) sessao.ctx.close();
   }
   sessao = null;
@@ -133,6 +137,7 @@ function pausar() {
   s.pausada = !s.pausada;
   if (s.fluxo) s.fluxo.getTracks().forEach((f) => { f.enabled = !s.pausada; });
   if (s.pausada) { s.ctx.suspend(); avisoAntes = $('aviso').textContent; } else s.ctx.resume();
+  if (s.fone) s.fone.pausar(s.pausada);
   $('nivel').firstElementChild.style.width = '0';
   $('pausar').textContent = $('ltPausar').textContent = s.pausada ? 'Continuar' : 'Pausar';
   avisar(s.pausada ? 'Pausado. Aperte espaço ou clique em Continuar.' : avisoAntes);

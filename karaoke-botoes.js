@@ -11,7 +11,7 @@ $('prontas').onchange = () => {
   $('prontas').value = ''; // volta ao nome da lista; a música aberta aparece no título
   if (id) abrirPronta(id);
 };
-$('guia').onchange = () => { if (sessao && sessao.guia) sessao.guia.gain.value = $('guia').checked ? 1 : 0; };
+$('guia').onchange = () => { if (sessao && sessao.fone) sessao.fone.ligar($('guia').checked); };
 $('voltar').onclick = () => { escolher(M.melodiaTeste, null, 'App de canto, versão de teste'); avisar('Melodia de teste pronta. Clique em Cantar.'); };
 $('ajuste').oninput = mostrarAjuste;
 for (const [id, q] of Object.entries(M.TOCADORES)) { const o = document.createElement('option'); o.value = id; o.textContent = q.nome; $('tocador').append(o); }
@@ -38,7 +38,8 @@ listarPedacos();
 $('demo').onclick = demonstrar;
 $('medir').onclick = medir;
 $('parar').onclick = () => { encerrar(); desenhar(-1, null); avisar('Parado. O microfone está desligado.'); };
-$('volume').oninput = () => { if (sessao && sessao.saida) sessao.saida.gain.value = volumeMelodia(); };
+$('volume').oninput = () => { if (sessao && sessao.saida) sessao.saida.gain.value = volumeMelodia(); if (sessao && sessao.fone) sessao.fone.acertarVolumes(); };
+window.Fone.montarPainel($('fone'));
 $('atraso').oninput = () => guardarAtraso(Number($('atraso').value));
 if (navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange', () => { if (!sessao) reverAtraso(); });
 reverAtraso();

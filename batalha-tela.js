@@ -98,6 +98,8 @@ async function abrirMicrofones() {
   if (minha !== vez) { nova.fechar(); return null; }
   await window.Atraso.acharSaida(); // com o microfone liberado, o nome da caixa aparece
   mostrarLigacao();
+  nova.fone = await window.Fone.abrir(nova.ctx, { entrada: nova.latencia, junto: volumeDaMusica });
+  if (minha !== vez) { nova.fone.fechar(); nova.fechar(); return null; }
   if (escolhaDeMic().trocar) nova.lados.reverse();
   return nova;
 }
@@ -120,11 +122,14 @@ async function escutar({ segundos, comVoz = false, sala = [0, 0], limite = 20 })
   return ouvido < segundos * 0.6 ? { ouviu: false } : { ouviu: true, leituras, forcas: [0, 1].map((i) => M.mediana(leituras.map((l) => l.forcas[i]))), parecidos: leituras.map((l) => l.parecidos).filter((p) => p !== null) };
 }
 
-function tocarTrecho(ctx, m, de, quando, volume) {
+function tocarTrecho(ctx, m, de, quando, volume, fone) {
   const saida = ctx.createGain();
   saida.gain.value = volume;
-  saida.connect(ctx.destination);
-  return [m.som, m.voz].filter(Boolean).map((b) => { const f = ctx.createBufferSource(); f.buffer = b; f.connect(saida); f.start(quando, de); return f; });
+  saida.connect(fone.musica);
+  if (m.voz && $('guia').checked) fone.tocarGuia({ voz: m.voz, musica: m.som, zero: quando, de });
+  const f = ctx.createBufferSource();
+  f.buffer = m.som; f.connect(saida); f.start(quando, de);
+  return { stop() { f.stop(); fone.parar(); } };
 }
 const volumeDaMusica = () => (Number($('volume').value) / 100) ** 2;
 
@@ -142,10 +147,10 @@ async function testar() {
     $('testar').textContent = 'Parar teste';
     avisar('');
     dizer('Fiquem em silêncio: medindo a sala com a música.');
-    const fontes = tocarTrecho(entrada.ctx, m, Math.max(0, m.melodia.notas[0].inicio), entrada.ctx.currentTime + 0.1, volumeDaMusica());
+    const tocando = tocarTrecho(entrada.ctx, m, Math.max(0, m.melodia.notas[0].inicio), entrada.ctx.currentTime + 0.1, volumeDaMusica(), entrada.fone);
     await escutar({ segundos: 0.8 });
     const sala = await escutar({ segundos: 4 });
-    fontes.forEach((f) => f.stop());
+    tocando.stop();
     if (!sala) return;
     sala.forcas = [0, 1].map((i) => sala.leituras.map((l) => l.forcas[i]).sort((a, b) => a - b)[Math.floor(sala.leituras.length * 0.9)]);
     const passos = turnos ? [['alguém', 'um']] : [[nomeDe(0), 'um'], [nomeDe(1), 'dois']], volumes = { sala: sala.forcas }, copias = [];
@@ -195,6 +200,7 @@ function concluirTeste(volumes, copias, turnos, resultado) {
 }
 
 function soltarMicrofones() {
+  if (entrada && entrada.fone) entrada.fone.fechar();
   if (entrada) entrada.fechar();
   entrada = null;
   $('testar').textContent = 'Testar microfones';
@@ -223,7 +229,7 @@ async function medirAtraso() {
     avisar('Vão tocar 10 cliques. Deixe o microfone perto da caixa ou bata palma junto com eles.');
     const { ctx } = entrada, volume = ctx.createGain();
     volume.gain.value = Math.max(0.1, volumeDaMusica());
-    volume.connect(ctx.destination);
+    volume.connect(entrada.fone.musica);
     const medida = window.Atraso.criarMedida(ctx, volume);
     let fim = null;
     while (!fim) {
@@ -263,7 +269,7 @@ function montarJogo(m) {
   const ini = Math.max(0, blocos[0].inicio - 4), fim = Math.min(m.som.duration, blocos[blocos.length - 1].fim + 2), zero = entrada.ctx.currentTime + 3.2;
   const jogadores = [0, 1].map((i) => criarJogador({ nome: nomeDe(i), nivel: $('nivel' + i).value, ajuda: ajudaLigada ? 'ligada' : 'desligada', lado: i, fator: fatores[i] }));
   jogo = { melodia: m.melodia, blocos, turnos, jogadores, faixa: faixaDaPista(blocos), ini, fim, zero, mostrados: [0, 0], rastros: [[], []], flashes: [[], []], subiu: [0, 0], faixaDoMeio: null, naFrente: null, atraso: window.Atraso.ler(), vigias: [0, 1].map(window.Atraso.criarVigia), medidas: medidas() };
-  jogo.fontes = tocarTrecho(entrada.ctx, m, ini, zero, volumeDaMusica());
+  jogo.tocando = tocarTrecho(entrada.ctx, m, ini, zero, volumeDaMusica(), entrada.fone);
   $('fim').hidden = true;
   $('jogo').hidden = false;
   if (document.activeElement) document.activeElement.blur();
@@ -292,6 +298,7 @@ function quadroDoJogo(j) {
   const tela = j.ini + passou - saida, voz = j.ini + passou - total - entrada.amostras[0].length / ctx.sampleRate / 2;
   const lidas = lerVozes(entrada);
   vigiarMicrofones(j, lidas, voz);
+  entrada.fone.acompanhar(!M.notaEm(j.melodia, tela));
   vozesDosJogadores(j, lidas).forEach((midi, i) => {
     const jogador = j.jogadores[i];
     if (voz >= j.ini) for (const r of ouvirJogador(jogador, j.blocos, voz, midi, j.jogadores[1 - i].pontos)) festejar(j, i, r);
@@ -330,7 +337,7 @@ function verVirada(j) {
 function terminar(j) {
   cancelAnimationFrame(j.quadro);
   jogo = null;
-  j.fontes.forEach((f) => f.stop());
+  j.tocando.stop();
   soltarMicrofones();
   window.Atraso.avisarMudo('');
   const ganhou = vencedor(j.jogadores);
@@ -374,6 +381,7 @@ async function reencontrar(antes) {
   if (lista.some(([id]) => id === antes.aparelho1)) $('aparelho1').value = antes.aparelho1;
   mostrarLigacao();
 }
+window.Fone.montarPainel($('fone'));
 for (const id of [...CAMPOS, 'trocar', 'guia']) $(id).addEventListener('change', () => { mostrarLigacao(); guardarEscolhas(); });
 $('atraso').oninput = () => { window.Atraso.guardar(Number($('atraso').value)); mostrarLigacao(); };
 $('medir').onclick = medirAtraso;

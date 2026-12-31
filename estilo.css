@@ -31,8 +31,11 @@ body {
   background: radial-gradient(90% 60% at 50% 0, color-mix(in srgb, var(--certa) 9%, transparent), transparent), var(--fundo); color: var(--texto); font: 15px/1.35 var(--letra);
 }
 [hidden] { display: none !important; }
-#semMicrofone { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 9; margin: 0; max-width: 94vw; padding: 12px 22px; background: var(--visor); color: var(--texto); border: 2px solid var(--longe); border-radius: 6px; font-size: 1.35rem; font-weight: 700; text-align: center; box-shadow: 0 4px 18px #000; }
+#semMicrofone, #semFone { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 9; margin: 0; max-width: 94vw; padding: 12px 22px; background: var(--visor); color: var(--texto); border: 2px solid var(--longe); border-radius: 6px; font-size: 1.35rem; font-weight: 700; text-align: center; box-shadow: 0 4px 18px #000; }
 :focus-visible { outline: 2px solid var(--voz); outline-offset: 2px; }
+#semFone { bottom: auto; top: 14px; }
+.soFone { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.dica { color: var(--apagado); flex: 1 1 22em; }
 button.chama { border-color: var(--certa); color: var(--certa); }
 
 /* Barra de cima */

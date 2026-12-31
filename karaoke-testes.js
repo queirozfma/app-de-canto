@@ -65,6 +65,13 @@ teste('Fila: tentar só no erro, cantar só na pronta, e a que anda não sai', [
 teste('Fila: o botão faz o que cabe na hora', [botaoDaFila(filaCom(false), comecando), botaoDaFila(filaCom(true, 'andando'), comecando), botaoDaFila(filaCom(true, 'andando'), coladas), botaoDaFila(filaCom(false, 'esperando'), comecando), botaoDaFila(filaCom(false, 'erro', 'erro'), comecando)].map((b) => b.texto).join('|') === 'Iniciar||Pôr na fila|Iniciar|Tentar de novo as que pararam');
 teste('Fila: o cabeçalho conta quantas faltam', [filaCom(true, 'pronta', 'andando', 'esperando'), filaCom(true, 'andando'), filaCom(false, 'esperando'), filaCom(false, 'erro'), filaCom(false, 'pronta')].map(textoDoCabecalho).join('|') === 'Preparando: faltam 2|Preparando: falta 1|Músicas novas: fila parada|Músicas novas: 1 com erro|Pôr música nova');
 
+// ---------- Voz guia no fone ----------
+{
+  const saidas = { lista: [{ id: 'a', nome: 'Placa' }, { id: 'b', nome: 'Fone' }], daMusica: 'Placa' }, conferir = window.Fone.conferirFone;
+  teste('Fone: acha pelo número e, se ele mudou, pelo nome', conferir(saidas, { id: 'b', nome: 'Fone' }).id === 'b' && conferir(saidas, { id: 'velho', nome: 'Fone' }).id === 'b');
+  teste('Fone: desligado ou igual à saída da música fica sem saída', conferir(saidas, { id: 'x', nome: 'Sumiu' }).id === null && conferir(saidas, { id: 'a', nome: 'Placa' }).id === null && conferir(saidas, { id: '', nome: '' }).id === null);
+}
+
 // ---------- Atraso e microfone mudo ----------
 const vigiar = (forca, canta = () => true) => { const v = window.Atraso.criarVigia(), visto = []; for (let t = 0; t < 20; t += 1 / 60) visto.push(v(t, forca(t), canta(t))); return (t) => visto[Math.round(t * 60)]; };
 teste('Microfone mudo: avisa depois de 4 s de canto sem voz', (() => { const v = vigiar(() => 0.001); return !v(3.8) && v(4.2) && v(15); })());
