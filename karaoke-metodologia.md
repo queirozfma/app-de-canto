@@ -8,6 +8,8 @@ Atualizado em 31/12/2026. A tela pede, o programa do Windows baixa e o `preparar
 - **Trava de 80 °C:** separação e transcrição passam pelo mesmo vigia da placa. Passou do limite, seguem no processador.
 
 - **Tabela e fila (31/12/2026):** cada linha é uma música. O programa baixa até 3 juntas e prepara uma por vez, por causa da memória da placa e do PC. Se o YouTube limitar os pedidos, espera 1 minuto e passa a baixar uma por vez; se limitar de novo, para de pedir até a pessoa clicar em Iniciar. A lista fica em `para-preparar\nova\fila.json`, gravada a cada mudança. Ao reabrir, a fila volta parada, porque o preparo deixa o PC pesado.
+- **Andamento e tempo que falta:** cada etapa que termina é anotada em `para-preparar\nova\tempos.json`, com a duração da música e se rodou na placa ou no processador. O tempo previsto é a média das 20 últimas no mesmo lugar, vezes a duração da música nova. Sem medida, a tela diz "calculando". A porcentagem vem do baixador, do Demucs e do Whisper. Onde não há porcentagem, a tela mostra o tempo decorrido.
+- **Barrinha:** cada etapa pesa o tempo medido dela. Sem todas as medidas, as seis pesam igual. Ela não volta, e só enche quando a música fica pronta. A barra geral recomeça só quando entra música nova na fila.
 - **Trocar a letra depois de pronta:** a voz, o instrumental e a letra ouvida ficam guardados nas últimas 30 músicas (uns 35 MB numa música de 4 minutos, pela conta dos formatos). As 4 faixas separadas são apagadas, e por isso a tela de estudo não é refeita junto. Assim, só a letra e as notas são refeitas. Tirar a linha da tabela apaga esses arquivos, e a música continua no app.
 - **Máximo da tabela:** o que cabe no disco, a 250 MB por música e com 10 GB de folga, até o teto de 200 linhas.
 

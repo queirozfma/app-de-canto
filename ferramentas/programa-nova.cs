@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
 
 /// <summary>Uma linha da tabela. É guardada em disco entre uma tentativa e outra.</summary>
 public class Pedido
@@ -19,6 +20,20 @@ public class Pedido
     public string Detalhe { get; set; }
     public double? Porcento { get; set; }
     public string Erro { get; set; }
+    /// <summary>A mensagem original do programa que falhou, para quem for investigar.</summary>
+    public string Tecnico { get; set; }
+    /// <summary>placa, processador ou vazio: onde a etapa de agora está rodando.</summary>
+    public string Onde { get; set; }
+    /// <summary>Duração da música em segundos, ou 0 se ainda não se sabe.</summary>
+    public double Duracao { get; set; }
+    /// <summary>De 0 a 100, só anda para a frente.</summary>
+    public double Barra { get; set; }
+    /// <summary>Segundos de cada etapa feita, e onde ela rodou.</summary>
+    public Dictionary<string, double> Tempos { get; set; }
+    public Dictionary<string, string> Lugares { get; set; }
+    // Só do momento: bytes do download, bytes por segundo e relógios da etapa. InicioOnde recomeça quando a placa dá lugar ao processador.
+    [ScriptIgnore] public double Baixado, Total, Velocidade;
+    [ScriptIgnore] public DateTime InicioEtapa, InicioOnde, UltimoAviso;
     public string Id { get; set; }
     public bool TemLetra { get; set; }
     /// <summary>Chegou uma letra que ainda não foi usada.</summary>
@@ -30,11 +45,18 @@ public class Pedido
     /// <summary>O YouTube já limitou este pedido uma vez, e ele voltou para a fila.</summary>
     public bool Limitada { get; set; }
     public List<string> Avisos { get; set; }
-    public Pedido() { Situacao = "esperando"; Etapa = Detalhe = Nome = Erro = Cifra = Id = ""; Avisos = new List<string>(); }
+    public Pedido() { Situacao = "esperando"; Etapa = Detalhe = Nome = Erro = Tecnico = Onde = Cifra = Id = ""; Avisos = new List<string>(); Tempos = new Dictionary<string, double>(); Lugares = new Dictionary<string, string>(); }
+}
+
+/// <summary>Falha com o motivo em português simples, e a mensagem original à parte.</summary>
+public class ErroDaMusica : Exception
+{
+    public readonly string Tecnico;
+    public ErroDaMusica(string motivo, string tecnico) : base(motivo) { Tecnico = tecnico; }
 }
 
 /// <summary>O YouTube pediu para ir mais devagar.</summary>
-public class LimiteDoYouTube : Exception { public LimiteDoYouTube(string motivo) : base(motivo) { } }
+public class LimiteDoYouTube : ErroDaMusica { public LimiteDoYouTube(string motivo, string tecnico) : base(motivo, tecnico) { } }
 
 public static class Disco
 {
@@ -58,12 +80,14 @@ public class MusicaNova
     readonly object trava; // a mesma da fila, que lê o pedido enquanto ele anda
     readonly Processo processo;
     readonly string entrada, nova, preparo, baixador;
+    readonly Medidas medidas;
     readonly Action guardar, publicar;
+    bool inteira; // a etapa de agora começou do zero, e serve de medida
 
-    public MusicaNova(string app, Pedido pedido, object trava, Processo processo, string preparo, string baixador, Action guardar, Action publicar)
+    public MusicaNova(string app, Pedido pedido, object trava, Processo processo, string preparo, string baixador, Medidas medidas, Action guardar, Action publicar)
     {
         if (processo == null) throw new Exception("O Windows não deixou começar o preparo. Feche e abra o app.");
-        this.pedido = pedido; this.trava = trava; this.processo = processo; this.preparo = preparo; this.baixador = baixador; this.guardar = guardar; this.publicar = publicar;
+        this.pedido = pedido; this.trava = trava; this.processo = processo; this.preparo = preparo; this.baixador = baixador; this.medidas = medidas; this.guardar = guardar; this.publicar = publicar;
         entrada = Path.Combine(app, "para-preparar");
         nova = Path.Combine(entrada, "nova");
     }
@@ -93,6 +117,7 @@ public class MusicaNova
             catch { lock (trava) pedido.LetraNova = pedido.TemLetra; throw; } // a próxima tentativa refaz com a letra
             if (pedido.Id == "") throw new Exception("O preparo terminou sem dizer qual música ficou pronta.");
             lock (trava) pedido.JaPronta = true;
+            FecharEtapa();
             guardar(); // antes de mexer nos arquivos: se o app fechar aqui, nada é baixado de novo
             if (AudioBaixado() != null) Arrumar();
         }
@@ -105,7 +130,8 @@ public class MusicaNova
 
     void BaixarDoYouTube()
     {
-        Mudar("baixar", "");
+        Mudar("baixar");
+        inteira = !Directory.GetFiles(Pasta, "audio.*").Any(); // sobra de download interrompido: esta vez será mais curta
         string programa = baixador ?? Processo.Achar("yt-dlp.exe", "yt-dlp.yt-dlp");
         if (programa == null) throw new Exception("Não achei o yt-dlp neste PC. É ele que baixa o áudio.");
         string artista = "", erro = "";
@@ -113,11 +139,13 @@ public class MusicaNova
         {
             if (linha.StartsWith("ARTISTA ")) artista = linha.Substring(8);
             else if (linha.StartsWith("TITULO ")) GuardarNome(artista, linha.Substring(7));
-            else if (linha.StartsWith("BAIXA ")) MostrarPorcento(linha.Substring(6));
+            else if (linha.StartsWith("DURACAO ")) { double d = Numero(linha.Substring(8)); if (d > 0) lock (trava) pedido.Duracao = d; }
+            else if (linha.StartsWith("BAIXA ")) MostrarDownload(linha.Substring(6).Split('|'));
         }, linha => { if (!linha.StartsWith("WARNING")) erro = linha; });
-        if (saida != 0 && Regex.IsMatch(erro, PediuCalma, RegexOptions.IgnoreCase)) throw new LimiteDoYouTube(ExplicarErro(erro));
-        if (saida != 0) throw new Exception(ExplicarErro(erro));
+        if (saida != 0 && Regex.IsMatch(erro, PediuCalma, RegexOptions.IgnoreCase)) throw new LimiteDoYouTube(ExplicarErro(erro), erro);
+        if (saida != 0) throw new ErroDaMusica(ExplicarErro(erro), erro);
         if (AudioBaixado() == null) throw new Exception("Nada foi baixado. Transmissão ao vivo e vídeo com mais de " + MaximoMinutos + " minutos não servem.");
+        FecharEtapa();
     }
 
     // Guardado assim que o título chega: se o download cair depois, a próxima tentativa já sabe o nome.
@@ -134,7 +162,7 @@ public class MusicaNova
     {
         var o = new List<string> { "--ignore-config", "--no-playlist", "--continue", "--newline", "--no-color", "--encoding", "utf-8", "--retries", "2", "--fragment-retries", "2",
             "--socket-timeout", "30", "--match-filters", "!is_live & live_status!=?is_upcoming & duration<=?" + MaximoMinutos * 60, "-f", "bestaudio[ext=m4a]/bestaudio", "-o", "audio.%(ext)s",
-            "--progress", "--progress-template", "download:BAIXA %(progress._percent_str)s", "--print", "before_dl:ARTISTA %(artist|)s", "--print", "before_dl:TITULO %(title)s", "--abort-on-unavailable-fragments", "--no-simulate" };
+            "--progress", "--progress-template", "download:BAIXA %(progress.downloaded_bytes)s|%(progress.total_bytes,progress.total_bytes_estimate)s|%(progress.speed)s", "--print", "before_dl:DURACAO %(duration)s", "--print", "before_dl:ARTISTA %(artist|)s", "--print", "before_dl:TITULO %(title)s", "--abort-on-unavailable-fragments", "--no-simulate" };
         string deno = Processo.Achar("deno.exe", "DenoLand.Deno"), ffmpeg = Processo.Achar("ffmpeg.exe", "yt-dlp.FFmpeg");
         if (deno != null) o.AddRange(new[] { "--js-runtimes", "deno:" + deno });
         if (ffmpeg != null) o.AddRange(new[] { "--ffmpeg-location", Path.GetDirectoryName(ffmpeg) });
@@ -151,12 +179,11 @@ public class MusicaNova
 
     static string ExplicarErro(string erro)
     {
-        string motivo = Regex.IsMatch(erro, PediuCalma, RegexOptions.IgnoreCase) ? "O YouTube limitou os pedidos. Espere um pouco e tente de novo."
+        return Regex.IsMatch(erro, PediuCalma, RegexOptions.IgnoreCase) ? "O YouTube limitou os pedidos. Espere um pouco e tente de novo."
             : Regex.IsMatch(erro, "private|unavailable|removed", RegexOptions.IgnoreCase) ? "O vídeo não está disponível."
             : Regex.IsMatch(erro, "sign in|403", RegexOptions.IgnoreCase) ? "O YouTube não liberou este áudio."
             : Regex.IsMatch(erro, "getaddrinfo|timed out|resolve|connection", RegexOptions.IgnoreCase) ? "Não consegui falar com o YouTube. Confira a internet."
             : "O download falhou.";
-        return motivo + (erro == "" ? "" : " (" + erro + ")");
     }
 
     // Nome e letra vão por arquivo: nada do que a pessoa digitou entra na linha de comando.
@@ -168,13 +195,23 @@ public class MusicaNova
         int saida = processo.Rodar(powershell, new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", preparo, "-Trabalho", Pasta, "-Parte", parte },
             Pasta, ffmpeg == null ? null : Path.GetDirectoryName(ffmpeg), linha =>
             {
-                if (linha.StartsWith("ETAPA ")) Mudar(linha.Substring(6), "");
-                else if (linha.StartsWith("DETALHE ")) Mudar(null, linha.Substring(8));
+                if (linha.StartsWith("ETAPA ")) Mudar(linha.Substring(6));
+                else if (linha.StartsWith("DETALHE ")) { lock (trava) pedido.Detalhe = linha.Substring(8); publicar(); }
+                else if (linha.StartsWith("ONDE ")) MudarLugar(linha.Substring(5));
+                else if (linha.StartsWith("PORCENTO ")) { lock (trava) pedido.Porcento = Math.Min(100, Numero(linha.Substring(9))); publicar(); }
                 else if (linha.StartsWith("AVISO ")) { lock (trava) pedido.Avisos.Add(linha.Substring(6)); publicar(); }
                 else if (linha.StartsWith("ERRO ")) erro = linha.Substring(5);
                 else if (linha.StartsWith("PRONTA ")) lock (trava) pedido.Id = linha.Substring(7);
             }, linha => ultimo = linha);
-        if (saida != 0 || erro != "") throw new Exception(erro != "" ? erro : "O preparo parou no meio (código " + saida + "). " + ultimo);
+        if (saida != 0 || erro != "") throw ErroDoPreparo(erro, "código " + saida + ": " + ultimo);
+    }
+
+    // "não consegui tirar as notas, ver C:\\...": a pessoa lê o motivo, e o caminho do registro fica à parte.
+    static ErroDaMusica ErroDoPreparo(string erro, string tecnico)
+    {
+        if (erro == "") return new ErroDaMusica("O preparo parou no meio.", tecnico);
+        int registro = erro.IndexOf(", ver ", StringComparison.Ordinal);
+        return registro < 0 ? new ErroDaMusica(erro, "") : new ErroDaMusica(erro.Substring(0, registro) + ".", erro.Substring(registro + 2));
     }
 
     // Música pronta: o áudio vai para junto dos outros originais, e o que só servia para separar sai (umas 5 vezes o que fica).
@@ -195,17 +232,63 @@ public class MusicaNova
     }
 
     // ---------- Andamento ----------
-    void Mudar(string etapa, string texto)
+    static double Numero(string texto)
     {
-        lock (trava) { if (etapa != null) pedido.Etapa = etapa; pedido.Detalhe = texto; pedido.Porcento = null; }
+        double lido;
+        return Double.TryParse(texto.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out lido) ? lido : 0; // o baixador escreve NA quando não sabe
+    }
+
+    void Mudar(string etapa)
+    {
+        FecharEtapa();
+        lock (trava)
+        {
+            pedido.Etapa = etapa;
+            pedido.Detalhe = pedido.Onde = "";
+            pedido.Porcento = null;
+            pedido.InicioEtapa = pedido.InicioOnde = DateTime.UtcNow;
+            inteira = etapa != "separar" && etapa != "transcrever"; // nestas, só depois que o trabalho de verdade começa: retomar pula o que já está pronto
+        }
         publicar();
     }
 
-    void MostrarPorcento(string texto)
+    // Trocar a placa pelo processador recomeça a etapa: o relógio e a porcentagem também.
+    void MudarLugar(string onde)
     {
-        double lido;
-        if (!Double.TryParse(texto.Trim().TrimEnd('%'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out lido)) return;
-        lock (trava) { if (pedido.Porcento != null && lido < 100 && Math.Abs(lido - pedido.Porcento.Value) < 1) return; pedido.Porcento = lido; }
+        lock (trava)
+        {
+            inteira = true;
+            if (pedido.Onde == onde) return;
+            pedido.Onde = onde;
+            pedido.Porcento = null;
+            pedido.InicioOnde = DateTime.UtcNow;
+        }
+        publicar();
+    }
+
+    /// <summary>Anota quanto levou a etapa que acabou. A que falha não passa por aqui.</summary>
+    void FecharEtapa()
+    {
+        lock (trava)
+        {
+            if (pedido.InicioEtapa == default(DateTime) || pedido.Etapa == "") return;
+            double levou = (DateTime.UtcNow - pedido.InicioEtapa).TotalSeconds;
+            if (inteira || !pedido.Tempos.ContainsKey(pedido.Etapa)) { pedido.Tempos[pedido.Etapa] = Math.Round(levou, 1); pedido.Lugares[pedido.Etapa] = pedido.Onde; }
+            if (inteira) medidas.Anotar(pedido.Etapa, pedido.Onde, pedido.Duracao, (DateTime.UtcNow - pedido.InicioOnde).TotalSeconds);
+            pedido.InicioEtapa = default(DateTime);
+        }
+    }
+
+    void MostrarDownload(string[] partes)
+    {
+        if (partes.Length != 3) return;
+        lock (trava)
+        {
+            pedido.Baixado = Numero(partes[0]); pedido.Total = Numero(partes[1]); pedido.Velocidade = Numero(partes[2]);
+            pedido.Porcento = pedido.Total > 0 ? Math.Min(100, 100 * pedido.Baixado / pedido.Total) : (double?)null;
+            if ((DateTime.UtcNow - pedido.UltimoAviso).TotalMilliseconds < 300) return; // o baixador fala muitas vezes por segundo
+            pedido.UltimoAviso = DateTime.UtcNow;
+        }
         publicar();
     }
 }

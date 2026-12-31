@@ -7,7 +7,7 @@ $script:certos = 0; $script:falhas = @()
 function Test-Que([string]$Nome, [bool]$Passou, [string]$Detalhe) {
   if ($Passou) { $script:certos++ } else { $script:falhas += "FALHOU · $Nome · $Detalhe" }
 }
-Add-Type -Path "$PSScriptRoot\programa-links.cs", "$PSScriptRoot\programa-processo.cs", "$PSScriptRoot\programa-nova.cs", "$PSScriptRoot\programa-fila.cs" -ReferencedAssemblies System, System.Core, System.Web.Extensions
+Add-Type -Path "$PSScriptRoot\programa-links.cs", "$PSScriptRoot\programa-processo.cs", "$PSScriptRoot\programa-nova.cs", "$PSScriptRoot\programa-fila.cs", "$PSScriptRoot\programa-medidas.cs" -ReferencedAssemblies System, System.Core, System.Web.Extensions
 
 # ---------- Links ----------
 $id = 'a1B2c3D4_-x'
@@ -31,6 +31,33 @@ Test-Que 'Barra em pé vira traço' ([Links]::LimparNome('Fulana | Canção') -e
 Test-Que 'Nome não sai da pasta' ([Links]::LimparNome('..\..\x') -notmatch '\\') ([Links]::LimparNome('..\..\x'))
 Test-Que 'Nome comprido é cortado' ([Links]::LimparNome('a' * 300).Length -eq 120) ''
 
+# ---------- Medidas, barra e tempo que falta ----------
+$m = New-Object Medidas "$pasta\medidas-de-teste.json"
+$agora = [DateTime]::UtcNow
+function New-Pedido([hashtable]$Campos) { $p = New-Object Pedido; $p.Duracao = 200; $p.InicioEtapa = $p.InicioOnde = $agora; foreach ($c in $Campos.Keys) { $p.$c = $Campos[$c] }; $p }
+$p = New-Pedido @{ Situacao = 'andando'; Etapa = 'separar' }
+Test-Que 'Sem medida, não chuta o tempo' ($null -eq $m.Faltas([Pedido[]]@($p), $agora)[$p]) ''
+Test-Que 'Sem medida, a barra anda por etapas' ([Math]::Round($m.Barra($p, $agora)) -eq 17) $m.Barra($p, $agora)
+# Música de 100 s: baixar 10, separar 20, transcrever 30, letra 1, notas 4, montar 5.
+$i = 0; foreach ($s in 10, 20, 30, 1, 4, 5) { $m.Anotar([Medidas]::Etapas[$i], $(if ($i -in 1, 2) { 'placa' } else { '' }), 100, $s); $i++ }
+$b2 = New-Pedido @{ Baixada = $true }; $c2 = New-Pedido @{}
+$f = $m.Faltas([Pedido[]]@($p, $b2, $c2), $agora)
+Test-Que 'O tempo segue a duração da música, e a fila soma um preparo por vez' ($f[$p] -eq 120 -and $f[$b2] -eq 240 -and $f[$c2] -eq 360) "$($f[$p]) $($f[$b2]) $($f[$c2])"
+$p.Porcento = 50
+Test-Que 'Com porcentagem de verdade, a conta usa o ritmo dela' ($m.Faltas([Pedido[]]@($p), $agora.AddSeconds(10))[$p] -eq 90) $m.Faltas([Pedido[]]@($p), $agora.AddSeconds(10))[$p]
+$p.Barra = $m.Barra($p, $agora); $antes = $p.Barra
+Test-Que 'Cada etapa pesa o seu tempo na barra' ([Math]::Round($antes, 1) -eq 28.6) $antes
+$p.Onde = 'processador'; $p.Porcento = 1
+Test-Que 'No processador sem medida, volta a calcular' ($null -eq $m.Faltas([Pedido[]]@($p), $agora)[$p]) ''
+$m.Anotar('separar', 'processador', 100, 500); $m.Anotar('separar', 'placa', 100, 20)
+Test-Que 'No processador, a conta cresce e a barra não volta' ($m.Faltas([Pedido[]]@($p), $agora)[$p] -eq 1080 -and $m.Barra($p, $agora) -eq $antes) $m.Faltas([Pedido[]]@($p), $agora)[$p]
+$p.Etapa = 'montar'; $p.Onde = ''; $p.Porcento = $null
+Test-Que 'A barra não enche antes de terminar, mesmo demorando' ($m.Barra($p, $agora.AddHours(1)) -lt 100 -and $m.Faltas([Pedido[]]@($p), $agora.AddHours(1))[$p] -gt 0) ''
+$p.Situacao = 'pronta'
+Test-Que 'Pronta enche a barra' ($m.Barra($p, $agora) -eq 100) ''
+$p = New-Pedido @{ JaPronta = $true }
+Test-Que 'Trocar a letra conta só as três últimas etapas' ([Math]::Round($m.Faltas([Pedido[]]@($p), $agora)[$p], 3) -eq 20) $m.Faltas([Pedido[]]@($p), $agora)[$p]
+
 # ---------- Fila ----------
 # Baixador de mentira: anota que rodou, e falha ou trava se houver um arquivo pedindo (para todos ou só para um vídeo).
 Add-Type -OutputType ConsoleApplication -OutputAssembly "$pasta\baixador.exe" -TypeDefinition @'
@@ -42,7 +69,7 @@ class B { static int Main(string[] o) {
   if (File.Exists(@"..\travar")) System.Threading.Thread.Sleep(60000);
   if (File.Exists(@"..\limitar")) { Console.Error.WriteLine("ERROR: HTTP Error 429: Too Many Requests"); return 1; }
   if (File.Exists(@"..\falhar-" + id)) { Console.Error.WriteLine("ERROR: Private video"); return 1; }
-  Console.WriteLine("ARTISTA Fulano"); Console.WriteLine("TITULO Canção \"boa\" " + id.Substring(0, 2)); Console.WriteLine("BAIXA  50.0%");
+  Console.WriteLine("ARTISTA Fulano"); Console.WriteLine("TITULO Canção \"boa\" " + id.Substring(0, 2)); Console.WriteLine("DURACAO 200"); Console.WriteLine("BAIXA 500|1000|250.5"); Console.WriteLine("BAIXA NA|NA|NA");
   File.WriteAllText("audio.m4a", "som"); return File.Exists(@"..\falhar-no-fim") ? 1 : 0; } }
 '@
 # Preparo de mentira, com as mesmas marcas do de verdade: com pronta.txt na pasta, não refaz nada.
@@ -51,9 +78,9 @@ param([string]$Trabalho, [string]$Parte)
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
 $nova = Split-Path $Trabalho; $id = Split-Path $Trabalho -Leaf
 Add-Content "$nova\preparo.log" "$Parte $id"
-if ($Parte -eq 'audio') { 'ETAPA separar'; 'ETAPA transcrever'; exit 0 }
+if ($Parte -eq 'audio') { 'ETAPA separar'; 'ONDE placa'; 'PORCENTO 40'; Start-Sleep -Milliseconds 300; 'ETAPA transcrever'; 'ONDE placa'; 'DETALHE a placa esquentou'; 'ONDE processador'; Start-Sleep -Milliseconds 200; exit 0 }
 if (Test-Path "$Trabalho\pronta.txt") { "PRONTA fulano-$id"; exit 0 }
-if (Test-Path "$nova\falhar-montar") { 'ERRO não consegui tirar as notas'; exit 1 }
+if (Test-Path "$nova\falhar-montar") { 'ERRO não consegui tirar as notas, ver C:\pasta\notas.log'; exit 1 }
 if (Test-Path "$Trabalho\letra.txt") { Add-Content "$nova\letras.log" (Get-Content "$Trabalho\letra.txt" -Encoding UTF8) -Encoding UTF8 } else { 'AVISO letra automática' }
 'ETAPA letra'
 while (Test-Path "$nova\segurar-montar") { Set-Content "$nova\segurando" 1; Start-Sleep -Milliseconds 50 }
@@ -93,11 +120,15 @@ try {
   Test-Que 'Baixa cada uma uma vez, só com o link montado' (((Get-Content "$nova\baixou.log" | Sort-Object) -join ',') -ceq (($a, $b, $c | ForEach-Object { "https://www.youtube.com/watch?v=$_" }) -join ',')) (Read-Registro 'baixou.log')
   Test-Que 'O preparo faz uma até o fim antes de começar outra' ((Read-Registro 'preparo.log') -cin "audio $a,montar $a,audio $c,montar $c", "audio $c,montar $c,audio $a,montar $a") (Read-Registro 'preparo.log')
   $l = Get-Linha $n $b
-  Test-Que 'O erro diz a etapa e o motivo' ($l['etapa'] -eq 'baixar' -and $l['erro'] -like 'O vídeo não está disponível*') "$($l['etapa']) $($l['erro'])"
+  Test-Que 'O erro diz a etapa e o motivo' ($l['etapa'] -eq 'baixar' -and $l['erro'] -like 'O vídeo não está disponível.' -and $l['tecnico'] -eq 'ERROR: Private video') "$($l['etapa']) $($l['erro'])"
   $l = Get-Linha $n $a
   Test-Que 'Nome sai do artista e do título' ($l['nome'] -eq 'Fulano - Canção boa AA') $l['nome']
   Test-Que 'Sem letra colada, avisa que é automática' ($l['avisos'] -contains 'letra automática') "$($l['avisos'])"
   Test-Que 'O áudio fica com os outros' ((Test-Path -LiteralPath "$pasta\para-preparar\Fulano - Canção boa AA.m4a") -and -not (Test-Path "$nova\$a\audio.m4a")) ''
+  Test-Que 'Guarda o tempo e o lugar de cada etapa' ((($l['tempos'].Keys | Sort-Object) -join ',') -eq 'baixar,letra,separar,transcrever' -and $l['lugares']['separar'] -eq 'placa' -and $l['lugares']['transcrever'] -eq 'processador') "$($l['tempos'].Keys) $($l['lugares'].Values)"
+  $guardadas = Get-Content "$nova\tempos.json" -Raw | ConvertFrom-Json
+  Test-Que 'As medidas ficam no disco, só das que terminaram' (@($guardadas | Where-Object Etapa -eq 'baixar').Count -eq 2 -and @($guardadas | Where-Object Duracao -ne 200).Count -eq 0) ($guardadas | ConvertTo-Json -Compress)
+  Test-Que 'A barra da fila só enche no fim' ($n.Retrato()['barra'] -eq 100 -and $l['barra'] -eq 100) $n.Retrato()['barra']
   Send-Links $n $a
   Test-Que 'Link repetido é recusado e diz onde está' ($n.Recusa -like '*linha 1.' -and $n.Retrato()['linhas'].Count -eq 3) $n.Recusa
 
@@ -107,7 +138,7 @@ try {
   Set-Content "$nova\falhar-montar" 1
   Send-Pedido $n @{ tipo = 'tentar'; video = $b }
   $s = Wait-Parada $n
-  Test-Que 'Falha no preparo mostra o motivo dele' ((Get-Linha $n $b)['erro'] -eq 'não consegui tirar as notas') (Get-Linha $n $b)['erro']
+  Test-Que 'Falha no preparo mostra o motivo dele' ((Get-Linha $n $b)['erro'] -eq 'não consegui tirar as notas.' -and (Get-Linha $n $b)['tecnico'] -eq 'ver C:\pasta\notas.log') (Get-Linha $n $b)['erro']
   Remove-Item "$nova\falhar-montar"
   Send-Pedido $n @{ tipo = 'tentar'; video = $b }
   $s = Wait-Parada $n

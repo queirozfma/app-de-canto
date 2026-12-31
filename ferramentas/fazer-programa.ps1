@@ -41,6 +41,6 @@ if (Test-Path "$saida\App de Canto.exe") { Rename-Item -LiteralPath "$saida\App 
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /codepage:65001 /optimize `
   "/out:$saida\App de Canto.exe" "/win32icon:$PSScriptRoot\icone.ico" "/win32manifest:$PSScriptRoot\programa.manifest" `
   "/r:$saida\Microsoft.Web.WebView2.Core.dll" "/r:$saida\Microsoft.Web.WebView2.WinForms.dll" /r:System.Web.Extensions.dll `
-  "$PSScriptRoot\programa.cs" "$PSScriptRoot\programa-links.cs" "$PSScriptRoot\programa-processo.cs" "$PSScriptRoot\programa-nova.cs" "$PSScriptRoot\programa-fila.cs"
+  "$PSScriptRoot\programa.cs" "$PSScriptRoot\programa-links.cs" "$PSScriptRoot\programa-processo.cs" "$PSScriptRoot\programa-nova.cs" "$PSScriptRoot\programa-fila.cs" "$PSScriptRoot\programa-medidas.cs"
 if ($LASTEXITCODE) { throw 'não compilou' }
 "Pronto: $saida\App de Canto.exe"

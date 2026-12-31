@@ -16,13 +16,22 @@
 #novaTabela th:nth-child(1) { width: 2.4em; }
 #novaTabela th:nth-child(4) { width: 9em; }
 #novaTabela th:nth-child(5) { width: 6.8em; }
-#novaTabela th:nth-child(6) { width: 26%; }
+#novaTabela th:nth-child(6) { width: 34%; }
 #novaTabela th:nth-child(7) { width: 3.2em; }
 #novaTabela input[type=text] { width: 100%; }
 #novaTabela td:nth-child(5) { text-align: center; }
 #novaTabela .numero { color: var(--apagado); }
 #novaTabela .andando .situacao { color: var(--certa); font-weight: 700; }
 #novaTabela .pronta .situacao { color: var(--voz); }
+#novaResumo { display: grid; gap: 6px; }
+#novaFalta { font-size: .88rem; color: var(--apagado); }
+#nova .andamento { height: 8px; overflow: hidden; background: var(--visor); border-radius: 4px; box-shadow: inset 0 1px 2px #000; }
+#nova .andamento i { display: block; height: 100%; background: var(--certa); border-radius: 4px; transition: width .6s; }
+#novaTabela .situacao { font-size: 1.08rem; font-weight: 700; }
+#novaTabela .erro .situacao { color: var(--longe); }
+#novaTabela .andamento { margin: 5px 0 3px; }
+#novaTabela .falta { font-size: .88rem; }
+#novaTabela .detalhe { font-size: .85rem; color: var(--apagado); }
 #novaTabela .motivo { color: var(--longe); }
 #novaTabela .avisos { font-size: .85rem; color: var(--perto); }
 #novaTabela .escolhida { background: var(--risco); }
@@ -35,6 +44,7 @@
 #novaLetra { width: 100%; font: inherit; line-height: 1.4; color: var(--texto); background: var(--escura); border: 1px solid var(--borda); border-radius: 3px; padding: 6px 10px; resize: vertical; }
 
 /* Janela estreita: cada música vira um bloco. */
+@media (prefers-reduced-motion: reduce) { #nova .andamento i { transition: none; } }
 @media (max-width: 860px) {
   #novaTabela, #novaTabela tbody { display: block; }
   #novaTabela thead { display: none; }

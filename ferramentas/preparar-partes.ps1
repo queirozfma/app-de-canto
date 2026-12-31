@@ -3,7 +3,7 @@
 #   preparar.ps1 -Trabalho <pasta> -Parte montar    casa a letra colada, tira as notas e monta a música
 # A pasta traz audio.<ext>, nome.txt e, se houver, letra.txt. Nome e letra nunca passam por linha de comando.
 # O programa pode matar tudo no meio: cada arquivo só ganha o nome certo quando está inteiro, e chamar de novo continua dali.
-# Saída, uma por linha: ETAPA nome | DETALHE texto | AVISO texto | ERRO texto (sai com 1) | PRONTA id
+# Saída, uma por linha: ETAPA nome | DETALHE texto | AVISO texto | ERRO texto (sai com 1) | PRONTA id | ONDE placa ou processador | PORCENTO número
 $utf8 = New-Object Text.UTF8Encoding $false
 try { [Console]::OutputEncoding = $utf8 } catch { } # sem janela de console não há o que mudar
 $OutputEncoding = $utf8
@@ -12,6 +12,8 @@ $saidaDasPartes = 0
 
 function Write-Linha([string]$Tipo, [string]$Texto) { "$Tipo $(($Texto -replace '\s+', ' ').Trim())" }
 function Write-Andamento([string]$Texto) { Write-Host (Write-Linha DETALHE $Texto) }
+function Write-Onde([string]$Lugar) { Write-Host "ONDE $Lugar" }
+function Write-Porcento([int]$Numero) { Write-Host "PORCENTO $Numero" }
 function Write-Inteiro([string]$Arquivo, [string]$Texto) {
   [IO.File]::WriteAllText("$Arquivo.novo", $Texto, $utf8)
   Move-Item -LiteralPath "$Arquivo.novo" -Destination $Arquivo -Force -ErrorAction Stop

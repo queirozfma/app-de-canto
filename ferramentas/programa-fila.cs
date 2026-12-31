@@ -26,6 +26,11 @@ public class Fila
     readonly Dictionary<Pedido, Processo> ativos = new Dictionary<Pedido, Processo>();
     readonly HashSet<Pedido> baixando = new HashSet<Pedido>(); // os ativos que estão no download; o outro ativo, se houver, está no preparo
     int vagas = DownloadsJuntos, pausa;
+    readonly HashSet<Pedido> lote = new HashSet<Pedido>(); // as músicas da barra geral: as desta leva, sem as que já estavam prontas
+    readonly Medidas medidas;
+    double barraGeral;
+    int? calor;
+    bool vigiando;
     bool rodando;
     bool parada;        // a pessoa clicou em Parar: nada começa até ela clicar em Iniciar
     bool emPausa;       // o YouTube limitou os pedidos: espera antes do próximo download
@@ -45,6 +50,7 @@ public class Fila
         arquivoEstado = Path.Combine(nova, "fila.json");
         Preparo = Path.Combine(app, "ferramentas", "preparar.ps1");
         EspacoLivre = () => new DriveInfo(Path.GetPathRoot(Path.GetFullPath(app))).AvailableFreeSpace;
+        medidas = new Medidas(Path.Combine(nova, "tempos.json"));
         Lembrar();
     }
 
@@ -70,7 +76,7 @@ public class Fila
     void Atender(string tipo, Dictionary<string, object> m)
     {
         string video = Texto(m, "video");
-        if (tipo == "estado") Publicar();
+        if (tipo == "estado") { Publicar(); LerCalor(); }
         else if (tipo == "comecar") Comecar(m);
         else if (tipo == "letra") ReceberLetra(video, Texto(m, "texto"));
         else if (tipo == "abrirCifra") AbrirCifra(Texto(m, "cifra"));
@@ -115,6 +121,7 @@ public class Fila
             foreach (string sobra in SobrasDeOutroPedido) File.Delete(Path.Combine(PastaDe(novo), sobra));
             if (novo.TemLetra) Disco.Gravar(Path.Combine(PastaDe(novo), "letra.txt"), letra);
             linhas.Add(novo);
+            Incluir(novo);
         }
         return null;
     }
@@ -147,6 +154,8 @@ public class Fila
             {
                 seguir = rodando && !parada || !linhas.Any(o => o.Situacao == "esperando"); // fila parada de propósito continua parada
                 p.Situacao = "esperando";
+                p.Barra = 0; // é outro trabalho, só com as três últimas etapas
+                Incluir(p);
             }
         }
         Guardar();
@@ -164,7 +173,7 @@ public class Fila
     /// <summary>Sem dizer qual, tenta todas as que pararam.</summary>
     void Tentar(string video)
     {
-        lock (trava) foreach (Pedido p in linhas.Where(p => p.Situacao == "erro" && (video == "" || p.Video == video))) { p.Situacao = "esperando"; p.Baixada = p.Limitada = false; } // o áudio que já está no disco não é baixado de novo
+        lock (trava) foreach (Pedido p in linhas.Where(p => p.Situacao == "erro" && (video == "" || p.Video == video))) { p.Situacao = "esperando"; p.Baixada = p.Limitada = false; Incluir(p); } // o áudio que já está no disco não é baixado de novo
         Guardar();
         Seguir();
     }
@@ -192,6 +201,7 @@ public class Fila
             if (p.Situacao == "andando") { Recusar(video, "", "Pare o preparo antes de tirar esta música."); return; }
             if (Directory.Exists(PastaDe(p))) Directory.Delete(PastaDe(p), true);
             linhas.Remove(p);
+            lote.Remove(p);
         }
         Guardar();
         Publicar();
@@ -214,7 +224,10 @@ public class Fila
                 while (!emPausa && !semDownloads && baixando.Count < vagas && Proxima(false) != null) Ativar(Proxima(false), true);
                 if (ativos.Count == baixando.Count && Proxima(true) != null) Ativar(Proxima(true), false);
             }
+            bool antes = rodando;
             rodando = ativos.Count > 0 || emPausa && Proxima(false) != null;
+            if (rodando && !antes) { lote.RemoveWhere(p => p.Situacao == "pronta"); foreach (Pedido p in linhas.Where(p => p.Situacao == "esperando" || p.Situacao == "andando")) lote.Add(p); barraGeral = 0; }
+            if (rodando && !vigiando) { vigiando = true; Task.Run(() => Vigiar()); }
         }
         Publicar();
     }
@@ -224,7 +237,9 @@ public class Fila
     void Ativar(Pedido p, bool baixar)
     {
         p.Situacao = "andando";
-        p.Erro = p.Detalhe = p.Etapa = "";
+        p.Erro = p.Tecnico = p.Detalhe = p.Etapa = p.Onde = "";
+        p.Baixado = p.Total = p.Velocidade = 0;
+        p.InicioEtapa = p.InicioOnde = DateTime.UtcNow;
         p.Porcento = null;
         p.Avisos.Clear();
         Processo processo = null;
@@ -241,7 +256,7 @@ public class Fila
         try
         {
             Guardar();
-            var musica = new MusicaNova(app, p, trava, processo, Preparo, Baixador, Guardar, Publicar);
+            var musica = new MusicaNova(app, p, trava, processo, Preparo, Baixador, medidas, Guardar, Publicar);
             if (baixar) musica.Baixar(); else musica.Montar();
         }
         catch (Exception e) { erro = e; }
@@ -258,6 +273,7 @@ public class Fila
             ativos.Remove(p);
             baixando.Remove(p);
             p.Erro = "";
+            p.Tecnico = erro is ErroDaMusica ? ((ErroDaMusica)erro).Tecnico : "";
             if (pararam && erro != null) p.Situacao = "esperando";
             else if (erro is LimiteDoYouTube) IrMaisDevagar(p, erro.Message);
             else if (erro != null) { p.Situacao = "erro"; p.Erro = erro.Message; }
@@ -290,12 +306,53 @@ public class Fila
     }
 
     // ---------- Andamento ----------
+    // Música nova na fila aumenta o trabalho: só aí a barra geral recomeça a conta.
+    void Incluir(Pedido p) { if (lote.Add(p) || p.Barra == 0) barraGeral = 0; }
+
+    // Enquanto há trabalho, o tempo e a barra andam a cada segundo, e a temperatura é lida a cada cinco.
+    void Vigiar()
+    {
+        for (int vez = 0; ; vez++)
+        {
+            lock (trava) if (!rodando) { vigiando = false; return; }
+            if (vez % 5 == 0) LerCalor(); else Publicar();
+            System.Threading.Thread.Sleep(1000);
+        }
+    }
+
+    void LerCalor()
+    {
+        Task.Run(() => { int? lido = Placa.Calor(); lock (trava) calor = lido; Publicar(); });
+    }
+
+    void AndarBarras(DateTime agora)
+    {
+        foreach (Pedido p in linhas) p.Barra = medidas.Barra(p, agora);
+        Pedido[] contam = linhas.Where(p => lote.Contains(p) && p.Situacao != "erro").ToArray(); // a que falhou não segura a barra das outras
+        if (contam.Length > 0) barraGeral = Math.Max(barraGeral, Math.Min(rodando ? 99 : 100, contam.Average(p => p.Barra)));
+    }
+
+    Dictionary<string, object> RetratoDe(Pedido p, double? falta, DateTime agora)
+    {
+        return new Dictionary<string, object> {
+            { "video", p.Video }, { "link", Links.EnderecoDoVideo(p.Video) }, { "cifra", p.Cifra }, { "nome", p.Nome }, { "situacao", p.Situacao }, { "etapa", p.Etapa }, { "detalhe", p.Detalhe },
+            { "porcento", p.Porcento }, { "erro", p.Erro }, { "tecnico", p.Tecnico }, { "avisos", p.Avisos.ToArray() }, { "id", p.Id }, { "temLetra", p.TemLetra }, { "baixada", p.Baixada },
+            { "onde", p.Onde }, { "baixado", p.Baixado }, { "total", p.Total }, { "velocidade", p.Velocidade }, { "tempos", p.Tempos }, { "lugares", p.Lugares }, { "barra", Math.Floor(p.Barra) },
+            { "passou", p.Situacao == "andando" && p.InicioEtapa != default(DateTime) ? Math.Floor((agora - p.InicioEtapa).TotalSeconds) : 0 }, { "falta", falta } };
+    }
+
     /// <summary>A tabela do jeito que a página recebe.</summary>
     public Dictionary<string, object> Retrato()
     {
-        lock (trava) return new Dictionary<string, object> { { "tipo", "fila" }, { "maximo", MaximoOuTeto() }, { "rodando", rodando }, { "parando", rodando && parada }, { "linhas", linhas.Select(p => new Dictionary<string, object> {
-            { "video", p.Video }, { "link", Links.EnderecoDoVideo(p.Video) }, { "cifra", p.Cifra }, { "nome", p.Nome }, { "situacao", p.Situacao }, { "etapa", p.Etapa }, { "detalhe", p.Detalhe },
-            { "porcento", p.Porcento }, { "erro", p.Erro }, { "avisos", p.Avisos.ToArray() }, { "id", p.Id }, { "temLetra", p.TemLetra }, { "baixada", p.Baixada } }).ToArray() } };
+        lock (trava)
+        {
+            DateTime agora = DateTime.UtcNow;
+            AndarBarras(agora);
+            Dictionary<Pedido, double?> faltas = rodando ? medidas.Faltas(linhas, agora) : new Dictionary<Pedido, double?>();
+            double? tudo = faltas.Count > 0 && faltas.Values.All(f => f != null) ? faltas.Values.Max() : null;
+            return new Dictionary<string, object> { { "tipo", "fila" }, { "maximo", MaximoOuTeto() }, { "rodando", rodando }, { "parando", rodando && parada }, { "calor", calor },
+                { "barra", Math.Floor(barraGeral) }, { "falta", tudo }, { "linhas", linhas.Select(p => RetratoDe(p, faltas.ContainsKey(p) ? faltas[p] : null, agora)).ToArray() } };
+        }
     }
 
     int MaximoOuTeto() { try { return Maximo(); } catch (Exception e) { if (!EhDeArquivo(e)) throw; return MaximoLinhas; } } // só informa; quem recusa é Aceitar
@@ -327,6 +384,9 @@ public class Fila
                 p.Cifra = Links.PaginaCifra(p.Cifra) ?? "";
                 p.Nome = Links.LimparNome(p.Nome);
                 p.Avisos = p.Avisos ?? new List<string>();
+                p.Tempos = p.Tempos ?? new Dictionary<string, double>();
+                p.Lugares = p.Lugares ?? new Dictionary<string, string>();
+                p.Barra = Math.Max(0, Math.Min(100, p.Barra));
                 p.Baixada = p.Limitada = false; // quem sabe se o áudio está lá é o disco
                 if (p.Situacao != "pronta" && p.Situacao != "erro") p.Situacao = "esperando";
                 linhas.Add(p);

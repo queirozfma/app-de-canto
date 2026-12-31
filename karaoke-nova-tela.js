@@ -36,11 +36,25 @@ function pedaco(classe, texto) {
   return e;
 }
 
+function barrinha() {
+  const e = pedaco('andamento', ''), cheia = document.createElement('i');
+  e.setAttribute('role', 'progressbar');
+  e.append(cheia);
+  return e;
+}
+function encherBarra(barra, porcento, nome) {
+  barra.hidden = porcento === null;
+  barra.setAttribute('aria-valuenow', porcento || 0);
+  barra.setAttribute('aria-label', nome);
+  barra.firstChild.style.width = (porcento || 0) + '%';
+}
+
 function linhaDoPrograma(l, i) {
   const tr = document.createElement('tr'), n = i + 1, p = linhaDaFila(l), nome = l.nome || l.link;
   tr.className = l.situacao + (colandoEm && colandoEm.video === l.video ? ' escolhida' : '');
-  const situacao = celula(pedaco(p.tentar ? 'motivo' : 'situacao', p.texto));
-  if ((l.situacao === 'andando' || l.situacao === 'esperando') && l.detalhe) situacao.append(pedaco('numero', l.detalhe));
+  const texto = pedaco('situacao', '');
+  if (l.tecnico) texto.title = l.tecnico;
+  const situacao = celula(texto, barrinha(), pedaco('falta', ''), pedaco('detalhe', ''));
   if (l.avisos.length) situacao.append(pedaco('avisos', l.avisos.join(' ')));
   if (p.cantar) situacao.append(botaoDeLinha('Cantar', 'Cantar ' + nome, () => cantarNova(l.id)));
   if (p.tentar) situacao.append(botaoDeLinha('Tentar de novo', 'Tentar de novo ' + nome, () => { if (podeComecar()) pedirAoPrograma({ tipo: 'tentar', video: l.video }); }));
@@ -48,6 +62,14 @@ function linhaDoPrograma(l, i) {
     celula(botaoDeLinha(l.temLetra ? 'Trocar letra' : 'Colar letra', 'Colar a letra da linha ' + n, () => abrirLetra({ video: l.video }))), celula('✓'), situacao,
     celula(...(p.tirar ? [botaoDeLinha('✕', 'Tirar a linha ' + n + ' da tabela', () => tirarDaFila(l))] : [])));
   return tr;
+}
+// O que muda a cada segundo é trocado no lugar: refazer a linha engoliria o clique de quem está apertando um botão dela.
+function andarLinha(tr, l, lugar) {
+  const p = linhaDaFila(l, lugar, fila.rodando), por = (classe, texto) => { const e = tr.querySelector('.' + classe); if (e.textContent !== texto) e.textContent = texto; e.hidden = !texto; };
+  por('situacao', p.texto);
+  por('falta', p.falta);
+  por('detalhe', p.detalhe);
+  encherBarra(tr.querySelector('.andamento'), p.barra, 'Andamento de ' + (l.nome || l.link));
 }
 
 function linhaDeRascunho(r, i) {
@@ -85,14 +107,26 @@ function mostrarRascunhos() {
   const mesmo = onde && $('novaRascunhos').querySelector('[data-onde="' + onde + '"]');
   if (mesmo) { mesmo.focus(); mesmo.setSelectionRange(...posicao); }
 }
-let filaDesenhada = '';
+let linhasNaTela = []; // {marca, tr} de cada linha, para refazer só a que mudou de verdade
 function mostrarFila() {
-  const agora = JSON.stringify([fila.linhas, colandoEm]);
-  if (agora === filaDesenhada) return;
-  filaDesenhada = agora;
-  const foco = $('novaFila').contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
-  $('novaFila').replaceChildren(...fila.linhas.map(linhaDoPrograma));
-  if (foco) [...$('novaFila').querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === foco)?.focus();
+  const lugares = lugaresNaFila(fila.linhas), foco = $('novaFila').contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
+  linhasNaTela = fila.linhas.map((l, i) => {
+    const marca = JSON.stringify([i, l.video, l.situacao, l.nome, l.cifra, l.temLetra, l.avisos, l.tecnico, l.id, !!colandoEm && colandoEm.video === l.video]), antes = linhasNaTela[i];
+    const linha = antes && antes.marca === marca ? antes : { marca, tr: linhaDoPrograma(l, i) };
+    andarLinha(linha.tr, l, lugares[l.video]);
+    return linha;
+  });
+  const corpo = $('novaFila');
+  linhasNaTela.forEach(({ tr }, i) => { if (corpo.rows[i] !== tr) { if (corpo.rows[i]) corpo.rows[i].replaceWith(tr); else corpo.append(tr); } });
+  while (corpo.rows.length > linhasNaTela.length) corpo.lastElementChild.remove();
+  if (foco && !corpo.contains(document.activeElement)) [...corpo.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === foco)?.focus();
+  mostrarResumo();
+}
+function mostrarResumo() {
+  $('novaResumo').hidden = !fila.linhas.length;
+  $('novaContas').textContent = resumoDaFila(fila);
+  encherBarra($('novaGeral'), fila.rodando ? Math.min(99, fila.barra || 0) : null, 'Andamento da fila');
+  $('novaFalta').textContent = fila.rodando ? tempoQueFalta(fila.falta) + (Number.isFinite(fila.falta) ? ' para a fila toda (estimativa pelas músicas já feitas neste PC)' : ' da fila: aparece depois da primeira música medida neste PC') : '';
 }
 function mostrarBotoes() {
   const { texto } = botaoDaFila(fila, rascunhos);
