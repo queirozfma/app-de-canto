@@ -231,7 +231,7 @@ function montarJogo(m) {
   const turnos = $('modo').value === 'turnos', blocos = montarBlocos(m.melodia, { turnos, ate: Number($('duracao').value) || Infinity }).filter((b) => b.fim <= m.som.duration), fatores = fatoresJustos(blocos);
   const ini = Math.max(0, blocos[0].inicio - 4), fim = Math.min(m.som.duration, blocos[blocos.length - 1].fim + 2), zero = entrada.ctx.currentTime + 3.2;
   const jogadores = [0, 1].map((i) => criarJogador({ nome: nomeDe(i), nivel: $('nivel' + i).value, lado: i, fator: fatores[i] }));
-  jogo = { melodia: m.melodia, blocos, turnos, jogadores, faixa: faixaDaPista(blocos), ini, fim, zero, mostrados: [0, 0], rastros: [[], []], flashes: [[], []], faixaDoMeio: null, naFrente: null, atraso: lerAtraso(), medidas: medidas() };
+  jogo = { melodia: m.melodia, blocos, turnos, jogadores, faixa: faixaDaPista(blocos), ini, fim, zero, mostrados: [0, 0], rastros: [[], []], flashes: [[], []], subiu: [0, 0], faixaDoMeio: null, naFrente: null, atraso: lerAtraso(), medidas: medidas() };
   jogo.fontes = tocarTrecho(entrada.ctx, m, ini, zero, volumeDaMusica());
   $('fim').hidden = true;
   $('jogo').hidden = false;
@@ -276,7 +276,8 @@ const MARCOS = [10, 20, 30, 50, 75, 100];
 function festejar(j, i, r) {
   const jogador = j.jogadores[i], cor = CORES_DO_LADO[i], agora = performance.now(), px = innerHeight * 0.045;
   j.flashes[i] = j.flashes[i].filter((f) => agora - f.quando < f.dura && f.altura !== 0.2);
-  j.flashes[i].push({ escrito: r.nome + (r.pontos ? ' +' + r.pontos : ''), quando: agora, dura: 800, cor: r.nome === 'Perfeito' ? OURO : r.nome === 'Bom' ? CLARO : APAGADO, px, altura: 0.2 });
+  j.flashes[i].push({ escrito: r.nome + (r.pontos ? ' +' + r.pontos : ''), quando: agora, dura: 800, cor: r.nome === 'Perfeito' ? OURO : r.nome === 'Bom' ? CLARO : APAGADO, px, altura: 0.2, faiscas: r.nome === 'Perfeito' });
+  if (r.pontos && DEGRAUS.some((d) => d.vezes > 1 && d.desde === jogador.sequencia)) j.subiu[i] = agora; // o multiplicador pulsa ao subir
   if (r.ligouTurbo) j.flashes[i].push({ escrito: 'TURBO: vale o dobro!', quando: agora, dura: 1800, cor: OURO, px: px * 1.5, altura: 0.55 });
   else if (r.pontos && MARCOS.includes(jogador.sequencia)) j.flashes[i].push({ escrito: jogador.sequencia + ' seguidas!', quando: agora, dura: 1500, cor, px: px * 1.4, altura: 0.55 });
 }

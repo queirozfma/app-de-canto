@@ -73,6 +73,10 @@ function desenharFlash(g, f, linha, y0, h) {
   const idade = (performance.now() - f.quando) / f.dura;
   if (idade >= 1) return;
   g.globalAlpha = Math.min(1, 2.5 * (1 - idade));
+  if (f.faiscas) { // Perfeito: faíscas que abrem a partir da linha
+    g.fillStyle = f.cor;
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6 + 0.3, raio = h * (0.06 + 0.3 * idade) * (i % 2 ? 1 : 0.65); g.fillRect(linha + raio * Math.cos(a) - 3, y0 + h / 2 + raio * Math.sin(a) - 3, 6, 6); }
+  }
   texto(g, f.escrito, linha + 14, y0 + h * f.altura - 16 * idade, f.px, f.cor, 'left', 800);
   g.globalAlpha = 1;
 }
@@ -82,7 +86,7 @@ function desenharPlacar(g, jogo, lado, t, { x, y, w, h }) {
   textoQueCabe(g, j.nome, borda, y + h * 0.17, h * 0.2, w * 0.62, cor, onde);
   texto(g, Math.round(jogo.mostrados[lado]).toLocaleString('pt-BR'), borda, y + h * 0.53, h * 0.46, CLARO, onde, 800);
   const fora = esquerda ? x + w - 16 : x + 16, outro = esquerda ? 'right' : 'left';
-  texto(g, 'x' + vezes * (turbo ? 2 : 1), fora, y + h * 0.36, h * (0.36 + 0.03 * vezes), turbo ? OURO : vezes > 1 ? cor : APAGADO, outro, 800);
+  texto(g, 'x' + vezes * (turbo ? 2 : 1), fora, y + h * 0.36, h * (0.36 + 0.03 * vezes + 0.12 * Math.max(0, 1 - (performance.now() - jogo.subiu[lado]) / 350)), turbo ? OURO : vezes > 1 ? cor : APAGADO, outro, 800);
   texto(g, j.sequencia + (j.sequencia === 1 ? ' seguida' : ' seguidas'), fora, y + h * 0.66, h * 0.13, j.sequencia ? CLARO : APAGADO, outro);
   const barra = w - 32, cheia = turbo ? (j.turboAte - t) / DURA_TURBO : j.energia;
   g.fillStyle = '#20263a'; g.fillRect(x + 16, y + h * 0.84, barra, h * 0.07);
