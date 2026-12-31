@@ -35,6 +35,23 @@ porFrase = [];
 acompanharFrase(0.1);
 teste('Recomeçar limpa o retorno', retorno.nota === null && retorno.frase === -1);
 
+// ---------- Pontos ----------
+/** Canta 30 notas de meio segundo; "voz" diz a nota ouvida em cada uma, ou null. @returns {object} jogador */
+function cantarTudo(voz) {
+  const notas = Array.from({ length: 30 }, (_, i) => ({ inicio: i * 0.6, fim: i * 0.6 + 0.5, midi: 60, silaba: 'la ' }));
+  const jogada = criarJogada({ frases: [{ notas }], notas });
+  for (let t = 0; t < 19; t += 0.02) pontuarNota(jogada, t, voz(Math.floor(t / 0.6)));
+  return jogada.jogador;
+}
+const tudo = cantarTudo(() => 60), metade = cantarTudo((i) => (i % 2 ? 60 : null)), mudo = cantarTudo(() => null);
+teste('Pontos: cantar tudo no tom passa dos milhares e chega a x4', tudo.pontos > 5000 && tudo.contas.Perfeito === 30 && multiplicador(tudo.sequencia) === 4, String(tudo.pontos));
+teste('Pontos: silêncio não dá ponto, e nota errada quebra a sequência', mudo.pontos === 0 && metade.maior === 1 && metade.pontos === 1500, mudo.pontos + ' e ' + metade.pontos);
+const semNotas = (estado) => { const j = criarJogada({ livre: true }); for (let t = 0; t < 20; t += 0.02) pontuarEscala(j, t, estado(t)); return j.jogador; };
+const naEscala = semNotas(() => 'certo'), foraDaEscala = semNotas(() => 'longe'), comPausa = semNotas((t) => (t % 4 < 2 ? 'certo' : null));
+teste('Pontos sem notas: só a voz na escala soma', naEscala.pontos > 4000 && foraDaEscala.pontos === 0 && semNotas(() => null).pontos === 0, String(naEscala.pontos));
+teste('Pontos sem notas: respirar não quebra a sequência', comPausa.contas.Passou === 0 && comPausa.maior === comPausa.contas.Perfeito);
+teste('Final: diz o lugar de quem cantou, e nada quando foi um só', lugarNoPlacar([{ pontos: 5 }], { pontos: 5 }) === '' && lugarNoPlacar([{ pontos: 9 }, { pontos: 5 }], { pontos: 5 }) === '2º lugar entre 2' && lugarNoPlacar([{ pontos: 9 }, { pontos: 5 }], { pontos: 9 }) === 'Primeiro lugar entre 2');
+
 // ---------- Pôr música nova ----------
 const YT = (x) => 'https://youtu.be/' + x.repeat(11), CIFRA = (x) => 'https://www.cifraclub.com.br/banda/' + x + '/';
 const links = (linhas) => linhas.map((l) => l.link.slice(-1) + '|' + l.cifra.slice(-2, -1)).join();

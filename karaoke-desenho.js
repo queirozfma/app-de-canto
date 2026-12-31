@@ -23,6 +23,7 @@ function desenhar(t, voz) {
   desenharCirculo(t, voz);
   desenharLinha(t);
   desenharRetorno();
+  desenharSubindo(t);
   mostrarLetra(t);
 }
 

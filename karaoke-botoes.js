@@ -54,6 +54,11 @@ function mudarPontuacao() {
 try { $('pontuar').checked = localStorage.getItem('canto-pontuar') !== '0'; } catch { /* fica ligada */ }
 $('pontuar').onchange = mudarPontuacao;
 
+$('finalQuem').oninput = () => { $('quem').value = $('finalQuem').value; };
+$('finalDeNovo').onclick = () => { $('final').close(); cantar(false); };
+$('finalFechar').onclick = () => $('final').close();
+
+zerarVoz();
 mudarPontuacao();
 mostrarAtraso();
 mudarTocador();

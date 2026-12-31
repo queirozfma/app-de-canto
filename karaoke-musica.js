@@ -67,27 +67,21 @@ async function abrirPronta(id) {
 
 // ---------- Placar ----------
 function registrar() {
-  resultados.push({ nome: $('quem').value.trim() || 'Sem nome', pontos: M.pontosDe(placar), acerto: M.acertoDe(placar) });
+  const resultado = { nome: $('quem').value.trim() || 'Sem nome', pontos: jogada.jogador.pontos, acerto: M.acertoDe(placar) };
+  resultados.push(resultado);
   resultados.sort((a, b) => b.pontos - a.pontos);
   mostrarResultados();
+  return resultado;
 }
 function mostrarResultados() {
   $('placar').hidden = !resultados.length || !$('pontuar').checked;
   $('placar').querySelector('ol').replaceChildren(...resultados.map((r) => {
     const li = document.createElement('li'), s = document.createElement('small');
     s.textContent = ' ' + r.acerto + '% no tom';
-    li.append(r.nome + ': ' + r.pontos + ' ', s);
+    li.append(r.nome + ': ' + numero(r.pontos) + ' ', s);
     return li;
   }));
 }
-function mostrarPontos() {
-  $('pontos').hidden = !$('pontuar').checked || soLetra(melodia) || (melodia.livre && !melodia.escala);
-  $('pontos').querySelector('b').textContent = M.pontosDe(placar);
-  const tr = sessao && sessao.treino;
-  if (tr) $('pontos').querySelector('b').textContent = M.acertoDe(placar) + '%';
-  $('pontos').querySelector('span').textContent = tr ? 'no tom. Volta ' + (tr.volta + 1) + (tr.acertos.length ? '. Antes: ' + tr.acertos.slice(-4).map((a) => a + '%').join(', ') : '') : (melodia.livre ? 'pontos, ' : 'de ' + M.pontosPossiveis(melodia) + ' pontos na música inteira. Até aqui: ') + M.acertoDe(placar) + '% no tom';
-}
-
 async function abrirArquivos(lista) {
   const txt = lista.find((a) => /\.txt$/i.test(a.name));
   const sons = lista.filter((a) => a !== txt);
@@ -120,7 +114,7 @@ async function abrirArquivos(lista) {
 }
 
 // ---------- Um quadro da tela ----------
-function zerarVoz() { pontos = []; recentes = []; porFrase = []; placar = M.criarPlacar(); $('fracos').hidden = true; }
+function zerarVoz() { pontos = []; recentes = []; porFrase = []; placar = M.criarPlacar(); jogada = criarJogada(melodia); $('fracos').hidden = true; }
 function mostrarNivel(forca) { $('nivel').firstElementChild.style.width = Math.min(100, forca * 500) + '%'; }
 
 // tTela: ponto da música que Felipe está ouvindo. tVoz: ponto da música que a voz captada estava cantando.
@@ -152,12 +146,14 @@ function quadro(tTela, tVoz, amostras, taxa) {
     M.somarPontos(porFrase[i] = porFrase[i] || M.criarPlacar(), tVoz, voz && voz.estado, true);
     if (voz) porFrase[i].cantou = true;
   }
+  pontuarQuadro(jogada, tVoz, voz, alvo);
   acompanharFrase(tVoz);
   mostrarPontos();
   desenhar(tTela, voz);
   if (!sessao.treino && Math.min(tTela, tVoz) > melodia.fim + (audio ? 1.5 : 0.3)) {
     const canto = sessao.canto;
-    encerrar();
-    avisar(canto && $('pontuar').checked && !soLetra(melodia) ? 'Fim: ' + M.pontosDe(placar) + (melodia.livre ? '' : ' de ' + M.pontosPossiveis(melodia)) + ' pontos. Troque o nome em Quem canta e passe a vez.' : 'Fim. Clique em Cantar para tentar de novo.');
+    const resultado = encerrar();
+    if (canto && resultado && temPontos()) mostrarFinal(resultado);
+    avisar(canto && temPontos() ? 'Fim: ' + numero(jogada.jogador.pontos) + ' pontos. Troque o nome em Quem canta e passe a vez.' : 'Fim. Clique em Cantar para tentar de novo.');
   }
 }

@@ -7,6 +7,7 @@ const PROGRAMA = !!(window.chrome && window.chrome.webview); // aberto pelo App 
 let melodia = M.melodiaTeste; // o que está na tela agora
 let escolhida = melodia;      // para onde volta depois do canto livre
 let placar = M.criarPlacar();  // pontos de quem está cantando
+let jogada = null;            // pontos, sequência e multiplicador (karaoke-pontos.js)
 let resultados = [];           // placar da música aberta
 let vozGuia = null;           // voz original separada, para ajudar a cantar
 let audio = null;             // música aberta do PC, já decodificada
@@ -106,8 +107,9 @@ function tocar(s, midi, inicio, fim, forma = 'triangle') {
 
 function encerrar() {
   tentativa++;
+  let resultado = null; // só quando a pessoa cantou valendo ponto
   if (sessao) {
-    if (sessao.canto && pontos.length && $('pontuar').checked) registrar(); // cantou alguma coisa, mesmo sem acertar
+    if (sessao.canto && pontos.length && $('pontuar').checked) resultado = registrar(); // cantou alguma coisa, mesmo sem acertar
     if (sessao.gravador) { guardarVoz(sessao); sessao.gravador.parar(); }
     if (sessao.canto && $('pontuar').checked) mostrarFracos();
     cancelAnimationFrame(sessao.quadro);
@@ -118,6 +120,7 @@ function encerrar() {
   document.body.classList.remove('cantando', 'afinando');
   $('nivel').firstElementChild.style.width = '0';
   travar(false);
+  return resultado;
 }
 
 // Congela o relógio do som: música, voz, pontos e gravação param e voltam juntos. O microfone fica mudo na pausa.
