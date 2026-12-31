@@ -17,6 +17,9 @@ const DURA_TURBO = 8;       // segundos valendo o dobro
 const BLOCO = 0.4;          // notas curtas se juntam até dar este tempo: menos que isso, o acerto seria sorte
 const TRECHO_ESPECIAL = 5;  // uma frase a cada cinco vale o dobro
 const VEZ_MINIMA = 7;       // segundos de cada vez no modo por turnos
+const VEZ_LONGA = 11;       // daqui em diante a vez passa em qualquer nota: há frases transcritas de meio minuto
+const PAUSA = 0.25;         // segundos sem nota que já servem para passar a vez no meio da frase
+const SOBRA = 4;            // a última frase pode passar da duração escolhida até este tanto; mais que isso, é cortada
 
 /**
  * Junta as notas da melodia nos blocos que o jogo julga.
@@ -28,17 +31,19 @@ function montarBlocos(melodia, { turnos = false, ate = Infinity } = {}) {
   const blocos = [], frases = melodia.frases.map((f) => f.notas.filter((n) => !n.semTom)).filter((notas) => notas.length);
   if (!frases.length) return blocos;
   const limite = frases[0][0].inicio + ate;
-  let dono = 0, vezes = 0, comecoDaVez = frases[0][0].inicio;
-  frases.forEach((notas, frase) => {
-    if (notas[0].inicio >= limite) return;
-    if (turnos && frase && notas[0].inicio - comecoDaVez >= VEZ_MINIMA) { dono = 1 - dono; vezes++; comecoDaVez = notas[0].inicio; }
-    // Nos turnos, o especial vem em duas vezes seguidas, uma de cada jogador.
-    const especial = turnos ? Math.floor(vezes / 2) % 3 === 1 : frase % TRECHO_ESPECIAL === TRECHO_ESPECIAL - 2;
+  const vez = { dono: 0, quantas: 0, comeco: frases[0][0].inicio };
+  frases.forEach((todas, frase) => {
+    if (todas[0].inicio >= limite) return;
+    const notas = todas[todas.length - 1].fim > limite + SOBRA ? todas.filter((n) => n.inicio < limite) : todas;
     let atual = null;
     for (const n of notas) {
-      const dura = n.fim - n.inicio;
-      if (atual && atual.valendo < BLOCO && n.inicio - atual.fim < 0.2) { atual.notas.push(n); atual.fim = Math.max(atual.fim, n.fim); atual.valendo += dura; continue; }
-      blocos.push(atual = { inicio: n.inicio, fim: n.fim, valendo: dura, notas: [n], frase, especial, dono: turnos ? dono : null });
+      const dura = n.fim - n.inicio, pausa = atual ? n.inicio - atual.fim : Infinity; // o começo da frase vale como pausa
+      if (atual && atual.valendo < BLOCO && pausa < 0.2) { atual.notas.push(n); atual.fim = Math.max(atual.fim, n.fim); atual.valendo += dura; continue; }
+      const cantando = n.inicio - vez.comeco;
+      if (turnos && ((cantando >= VEZ_MINIMA && pausa >= PAUSA) || cantando >= VEZ_LONGA)) Object.assign(vez, { dono: 1 - vez.dono, quantas: vez.quantas + 1, comeco: n.inicio });
+      // Nos turnos, o especial vem em duas vezes seguidas, uma de cada jogador.
+      const especial = turnos ? Math.floor(vez.quantas / 2) % 3 === 1 : frase % TRECHO_ESPECIAL === TRECHO_ESPECIAL - 2;
+      blocos.push(atual = { inicio: n.inicio, fim: n.fim, valendo: dura, notas: [n], frase, especial, dono: turnos ? vez.dono : null });
     }
   });
   return blocos.filter((b) => b.valendo >= 0.1);
@@ -52,14 +57,15 @@ function criarJogador({ nome, nivel = 'normal', ajuda = 'desligada', lado = 0, f
 const emTurbo = (j, t) => t < j.turboAte;
 const acertoDoJogador = (j) => { const { Perfeito, Bom, Passou } = j.contas, todos = Perfeito + Bom + Passou; return todos ? Math.round(100 * (Perfeito + Bom) / todos) : 0; };
 
-function julgarBloco(j, bloco, dentro) {
+/** @param {number} atras de 0 a 1: quanto o jogador está atrás do outro. Só acelera o turbo; os pontos de cada nota não mudam. */
+function julgarBloco(j, bloco, dentro, atras = 0) {
   const julgamento = JULGAMENTOS.find((x) => dentro / bloco.valendo >= x.desde), acertou = julgamento.pontos > 0;
   j.sequencia = acertou ? j.sequencia + 1 : 0;
   j.maior = Math.max(j.maior, j.sequencia);
   j.contas[julgamento.nome]++;
   const turbo = emTurbo(j, bloco.inicio), vezes = multiplicador(j.sequencia) * (bloco.especial ? 2 : 1) * (turbo ? 2 : 1), pontos = Math.round(julgamento.pontos * vezes * j.fator);
   j.pontos += pontos;
-  if (!turbo) j.energia = Math.min(1, j.energia + julgamento.energia * (bloco.especial ? 2 : 1));
+  if (!turbo) j.energia = Math.min(1, j.energia + julgamento.energia * (bloco.especial ? 2 : 1) * (1 + 2 * atras));
   const ligouTurbo = j.energia >= 1; // dispara sozinho: ninguém está no teclado
   if (ligouTurbo) { j.energia = 0; j.turboAte = bloco.fim + DURA_TURBO; }
   j.julgados.set(bloco, julgamento.nome);
@@ -107,16 +113,17 @@ function mirar(j, blocos, t, midi) {
  * @param {object[]} blocos
  * @param {number} t ponto da música em que a voz estava
  * @param {?number} midi nota cantada, ou null em silêncio
+ * @param {number} [pontosDoOutro] para o turbo de quem está atrás encher mais rápido. Nos turnos não vale: estar atrás pode ser só a ordem das vezes.
  * @returns {object[]} o que acabou de ser julgado
  */
-function ouvirJogador(j, blocos, t, midi) {
+function ouvirJogador(j, blocos, t, midi, pontosDoOutro = 0) {
   const passou = j.anterior === null ? 0 : Math.min(0.1, Math.max(0, t - j.anterior)), julgados = [];
   j.anterior = t;
   while (j.proximo < blocos.length) {
     const b = blocos[j.proximo];
     if (b.dono !== null && b.dono !== j.lado) { j.proximo++; continue; }
     if (t < b.fim + AJUDAS[j.ajuda].tarde) break;
-    julgados.push(julgarBloco(j, b, j.dentro.get(b) || 0));
+    julgados.push(julgarBloco(j, b, j.dentro.get(b) || 0, b.dono === null && pontosDoOutro > j.pontos ? 1 - j.pontos / pontosDoOutro : 0));
     j.dentro.delete(b);
     j.proximo++;
   }

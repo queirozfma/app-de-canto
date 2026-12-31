@@ -241,21 +241,41 @@
   // "afina" é quanto a gravação está acima ou abaixo do Lá 440, em semitons.
   const MAIOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
   const MENOR = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
-  function detectarEscala(amostras, taxa) {
-    const N = 16384, picos = [], salto = Math.max(N, Math.floor(amostras.length / 400));
-    for (let ini = 0; ini + N <= amostras.length; ini += salto) {
-      const re = new Float64Array(N), im = new Float64Array(N);
-      for (let i = 0; i < N; i++) re[i] = amostras[ini + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
-      fft(re, im);
-      const forca = (k) => Math.log(Math.hypot(re[k], im[k]) + 1e-12);
-      const doQuadro = [];
-      for (let k = Math.ceil(80 * N / taxa); k < 2000 * N / taxa; k++) {
-        const b = forca(k), a = forca(k - 1), c = forca(k + 1);
-        if (b > a && b >= c) doQuadro.push([hzParaMidi((k + (a - c) / (2 * (a - 2 * b + c))) * taxa / N), Math.exp(b)]);
-      }
-      doQuadro.sort((x, y) => y[1] - x[1]);
-      if (doQuadro.length && doQuadro[0][1] > 1) for (const [m, f] of doQuadro.slice(0, 12)) picos.push([m, Math.sqrt(f / doQuadro[0][1])]);
+  const JANELA_ESCALA = 16384;
+  const comecosDaEscala = (total) => {
+    const salto = Math.max(JANELA_ESCALA, Math.floor(total / 400));
+    return Array.from({ length: Math.max(0, Math.floor((total - JANELA_ESCALA) / salto) + 1) }, (_, i) => i * salto);
+  };
+  // As 12 notas mais fortes de um pedaço do som: [nota, força]. "canais" são os lados da gravação, somados.
+  function picosDoTrecho(canais, ini, taxa) {
+    const N = JANELA_ESCALA, re = new Float64Array(N), im = new Float64Array(N);
+    for (const c of canais) for (let i = 0; i < N; i++) re[i] += c[ini + i];
+    for (let i = 0; i < N; i++) re[i] *= 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+    fft(re, im);
+    const forca = (k) => Math.log(Math.hypot(re[k], im[k]) + 1e-12);
+    const achados = [];
+    for (let k = Math.ceil(80 * N / taxa); k < 2000 * N / taxa; k++) {
+      const b = forca(k), a = forca(k - 1), c = forca(k + 1);
+      if (b > a && b >= c) achados.push([hzParaMidi((k + (a - c) / (2 * (a - 2 * b + c))) * taxa / N), Math.exp(b)]);
     }
+    achados.sort((x, y) => y[1] - x[1]);
+    if (!achados.length || achados[0][1] <= 1) return [];
+    return achados.slice(0, 12).map(([m, f]) => [m, Math.sqrt(f / achados[0][1])]);
+  }
+  function detectarEscala(amostras, taxa) {
+    return escalaDosPicos(comecosDaEscala(amostras.length).flatMap((ini) => picosDoTrecho([amostras], ini, taxa)));
+  }
+  // A mesma conta em pedaços: chama "respirar" a cada 8 ms de trabalho, para a tela não travar.
+  async function detectarEscalaAosPoucos(canais, taxa, respirar) {
+    const picos = [];
+    let desde = performance.now();
+    for (const ini of comecosDaEscala(canais[0].length)) {
+      picos.push(...picosDoTrecho(canais, ini, taxa));
+      if (performance.now() - desde > 8) { await respirar(); desde = performance.now(); }
+    }
+    return escalaDosPicos(picos);
+  }
+  function escalaDosPicos(picos) {
     if (!picos.length) return null;
     let x = 0, y = 0;
     for (const [m, f] of picos) { x += f * Math.cos(2 * Math.PI * m); y += f * Math.sin(2 * Math.PI * m); }
@@ -325,7 +345,7 @@
   const soLetra = (melodia) => !melodia.livre && !melodia.notas.some((n) => !n.semTom);
 
   raiz.Motor = {
-    TOCADORES, fazerUltraStar, melhorTom, fft, escolherEscala, detectarEscala, compararEscala, criarPlacar, somarPontos, soLetra, lerVersos, montarLetra, pontosPossiveis, pontosDe, acertoDe,
+    TOCADORES, fazerUltraStar, melhorTom, fft, escolherEscala, detectarEscala, detectarEscalaAosPoucos, compararEscala, criarPlacar, somarPontos, soLetra, lerVersos, montarLetra, pontosPossiveis, pontosDe, acertoDe,
     lerUltraStar, lerTexto, melodiaLivre, fraseEm, afinacao,
     NOMES, nomeNota, resto12, hzParaMidi, midiParaHz, volume, detectarNota, comparar,
     mediana, calcularAtraso, montarMelodia, melodiaTeste, notaEm,

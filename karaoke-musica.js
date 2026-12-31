@@ -38,35 +38,26 @@ function mostrarAjuste() {
   $('ajusteTexto').textContent = s === 0 ? 'no tempo' : Math.abs(s).toFixed(2).replace('.', ',') + ' s ' + (s > 0 ? 'depois' : 'antes');
 }
 function escalaDoAudio(buffer) {
-  const mono = Float32Array.from(buffer.getChannelData(0));
-  if (buffer.numberOfChannels > 1) buffer.getChannelData(1).forEach((v, i) => { mono[i] += v; });
-  return M.detectarEscala(mono, buffer.sampleRate);
+  const canais = Array.from({ length: Math.min(2, buffer.numberOfChannels) }, (_, i) => buffer.getChannelData(i));
+  return M.detectarEscalaAosPoucos(canais, buffer.sampleRate, respirar);
 }
 const textoEscala = (e) => e ? 'Pelo som, combina com ' + e.nome + ' (estimado): são as notas com borda colorida.' : 'Vai aparecer só a nota da sua voz.';
 
 // As músicas prontas ficam em musicas/ como texto, porque a página aberta por dois cliques não pode ler outros arquivos sozinha.
 // Cada arquivo põe em window.MUSICAS[id]: nome, som (o que toca), voz (guia, opcional) e notas (.txt do UltraStar, opcional).
-const tirarBase64 = (texto) => Uint8Array.from(atob(texto), (c) => c.charCodeAt(0)).buffer;
-const decodificar = (bytes) => new OfflineAudioContext(2, 1, 48000).decodeAudioData(bytes);
+// Quem lê o arquivo é musica-som.js. A música anterior sai antes de a próxima ser aberta: cada uma ocupa de 100 a 270 MB.
+const soltarMusica = () => escolher(M.melodiaTeste, null, 'App de canto, versão de teste');
 async function abrirPronta(id) {
   travar(true);
   $('parar').disabled = true;
   avisar('Abrindo a música...');
   try {
-    if (!(window.MUSICAS && window.MUSICAS[id])) {
-      await new Promise((ok, falha) => {
-        const s = document.createElement('script');
-        s.src = 'musicas/' + id + '.js';
-        s.onload = ok;
-        s.onerror = () => falha(new Error('não achei musicas/' + id + '.js.'));
-        document.head.append(s);
-      });
-    }
-    const m = window.MUSICAS[id];
-    const buffer = await decodificar(tirarBase64(m.som));
-    const voz = m.voz ? await decodificar(tirarBase64(m.voz)) : null;
+    const m = await carregarArquivo(id); // se faltar o arquivo, a música atual continua aberta
+    soltarMusica();
+    const buffer = await decodificar(m.som);
+    const voz = m.voz ? await decodificar(m.voz) : null;
     const corrigida = notasCorrigidas(id), notas = corrigida || (m.notas ? M.lerUltraStar(m.notas) : null);
-    const escala = notas ? null : escalaDoAudio(buffer);
+    const escala = notas ? null : await escalaDoAudio(buffer);
     $('rodada').value = '60';
     escolher(notas || { ...M.melodiaLivre(buffer.duration), escala }, buffer, m.nome, voz, id);
     avisar(notas && soLetra(notas) ? 'Letra pronta, sem notas nem pontos. Clique em Cantar.' : notas ? 'Música pronta' + (corrigida ? ', com as suas correções' : '') + '. Clique em Cantar.' : textoEscala(escala) + ' Clique em Cantar.');
@@ -118,7 +109,7 @@ async function abrirArquivos(lista) {
     const id = notas ? 'arquivo:' + nome + ':' + [...texto].reduce((h, c) => (h * 31 + c.codePointAt(0)) | 0, 7).toString(36) : 'arquivo:som:' + som.name + ':' + som.size, corrigida = notasCorrigidas(id);
     if (corrigida) notas = { ...notas, ...corrigida };
     if (!notas) $('rodada').value = '0';
-    const escala = notas ? null : escalaDoAudio(buffer);
+    const escala = notas ? null : await escalaDoAudio(buffer);
     escolher(notas || { ...M.melodiaLivre(buffer.duration), escala }, buffer, nome, null, id);
     avisar(!notas ? 'Sem arquivo de notas. ' + textoEscala(escala)
       : soLetra(notas) ? 'Letra pronta, sem notas nem pontos. Clique em Cantar.'

@@ -25,12 +25,16 @@ function encher(id, opcoes) {
   $(id).replaceChildren(...opcoes.map(([valor, nome]) => { const o = document.createElement('option'); o.value = valor; o.textContent = nome; return o; }));
   if (opcoes.some(([valor]) => valor === antes)) $(id).value = antes;
 }
-/** Músicas com bastante nota primeiro: sem nota, não há o que pontuar. window.BATALHA vem de empacotar.py. */
+/**
+ * As melhores para a batalha primeiro. window.BATALHA diz quantas notas a música tem (empacotar.py) e, se já foi medido,
+ * quanto a própria voz original acerta: abaixo de 80%, as notas é que estão erradas. Sem nota, a música fica de fora.
+ */
 function listarMusicas() {
   const contas = window.BATALHA || {}, lista = window.LISTA || [], nome = (m) => (m.nome.length > 55 ? m.nome.slice(0, 54) + '…' : m.nome);
   const grupo = (rotulo, musicas) => { const g = document.createElement('optgroup'); g.label = rotulo; g.append(...musicas.map((m) => { const o = document.createElement('option'); o.value = m.id; o.textContent = nome(m); return o; })); return g; };
-  const boas = lista.filter((m) => !(contas[m.id] < 60)), poucas = lista.filter((m) => contas[m.id] < 60 && contas[m.id] >= 10);
-  $('musica').replaceChildren(...[grupo('Boas para batalha', boas), grupo('Com poucas notas', poucas)].filter((g) => g.children.length));
+  const tipo = (m) => { const c = contas[m.id] ?? {}, { notas = Infinity, acerto = 100, vez = 0 } = typeof c === 'number' ? { notas: c } : c; return notas < 10 ? 'fora' : notas < 60 || acerto < 80 || vez > 15 ? 'menos' : 'boa'; };
+  const boas = lista.filter((m) => tipo(m) === 'boa'), menos = lista.filter((m) => tipo(m) === 'menos');
+  $('musica').replaceChildren(...[grupo('Boas para batalha', boas), grupo('Menos indicadas', menos)].filter((g) => g.children.length));
 }
 /** Vale na hora, mesmo no meio da partida, e sempre para os dois. */
 function mudarAjuda(ligada) {
@@ -65,16 +69,6 @@ async function procurar() {
 }
 
 // ---------- Música ----------
-const decodificar = (base64) => new OfflineAudioContext(2, 1, 48000).decodeAudioData(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)).buffer);
-function carregarArquivo(id) {
-  return new Promise((ok, falha) => {
-    const s = document.createElement('script');
-    s.src = 'musicas/' + id + '.js';
-    s.onload = () => { s.remove(); ok(window.MUSICAS[id]); };
-    s.onerror = () => { s.remove(); falha(new Error('não achei a música.')); };
-    document.head.append(s);
-  });
-}
 function notasDaMusica(id, m) {
   try { const minhas = localStorage.getItem('canto-notas-' + id); if (minhas) return M.lerUltraStar(minhas); } catch { /* correção estragada: valem as notas da música */ }
   return m.notas ? M.lerUltraStar(m.notas) : null;
@@ -86,7 +80,6 @@ async function abrirMusica() {
   const m = await carregarArquivo(id), melodia = notasDaMusica(id, m);
   if (!melodia || montarBlocos(melodia).length < 4) throw new Error('esta música não tem notas para pontuar. Escolha outra.');
   const nova = { id, nome: m.nome, melodia, som: await decodificar(m.som), voz: comVoz && m.voz ? await decodificar(m.voz) : null };
-  delete window.MUSICAS[id];
   return (musica = nova);
 }
 
@@ -260,7 +253,7 @@ function quadroDoJogo(j) {
   const tela = j.ini + passou - saida, voz = j.ini + passou - (j.atraso ? j.atraso / 1000 : saida + entrada.latencia) - entrada.amostras[0].length / ctx.sampleRate / 2;
   vozesDosJogadores(j, lerVozes(entrada)).forEach((midi, i) => {
     const jogador = j.jogadores[i];
-    if (voz >= j.ini) for (const r of ouvirJogador(jogador, j.blocos, voz, midi)) festejar(j, i, r);
+    if (voz >= j.ini) for (const r of ouvirJogador(jogador, j.blocos, voz, midi, j.jogadores[1 - i].pontos)) festejar(j, i, r);
     guardarRastro(j, i, voz);
     j.mostrados[i] += (jogador.pontos - j.mostrados[i]) * 0.2;
   });

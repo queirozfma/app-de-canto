@@ -238,7 +238,6 @@ async function cantarNova(id) {
   await abrirPronta(id);
 }
 async function ficaramProntas(ids) {
-  for (const id of ids) if (window.MUSICAS) delete window.MUSICAS[id]; // refeita com outra letra: a versão da memória é a velha
   try { await recarregarLista(); } catch (e) { avisar('Há música nova pronta, mas ' + e.message + ' Feche e abra o app.', true); return; }
   if (!ocupado() && !$('nova').open) avisar(ids.length > 1 ? ids.length + ' músicas novas prontas. Procure em Músicas prontas.' : 'Música nova pronta. Procure em Músicas prontas.');
 }

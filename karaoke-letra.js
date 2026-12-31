@@ -96,13 +96,17 @@ function salvarLetra() {
   escolher(M.lerUltraStar(texto), audio, $('titulo').textContent, vozGuia, musicaId);
   avisar('Letra guardada. ' + (faltam ? 'Faltam ' + faltam + ' versos: clique em Pôr letra para continuar. ' : '') + 'Clique em Cantar.');
 }
-function tirarLetra() {
+async function tirarLetra() {
   if (!confirm('Apagar a letra que você pôs nesta música?')) return;
   const id = musicaId;
   try { localStorage.removeItem(chaveEdicao(id)); localStorage.removeItem(chaveRascunho(id)); } catch { /* não havia nada guardado */ }
   sairDaLetra();
   if (!id.startsWith('arquivo:')) { abrirPronta(id); return; }
-  escolher({ ...M.melodiaLivre(audio.duration), escala: escalaDoAudio(audio) }, audio, $('titulo').textContent, null, id);
+  travar(true);
+  $('parar').disabled = true;
+  const escala = await escalaDoAudio(audio);
+  travar(false);
+  escolher({ ...M.melodiaLivre(audio.duration), escala }, audio, $('titulo').textContent, null, id);
   avisar('Letra apagada.');
 }
 

@@ -63,6 +63,24 @@ teste('Turnos: acertando tudo, os dois empatam mesmo com vezes diferentes', (() 
 })());
 teste('Turnos: o trecho especial cai uma vez para cada um', new Set(turnos.blocos.filter((b) => b.especial).map((b) => b.dono)).size === 2);
 teste('Turnos: avisa de quem é a vez e a troca', (() => { const troca = turnos.blocos.find((b) => b.dono === 1).inicio; return vezDe(turnos.blocos, troca - 1).proximo === 1 && vezDe(turnos.blocos, 0).dono === 0 && vezDe(turnos.blocos, 0).proximo === null && vezDe(turnos.blocos, 999) === null; })());
+const nota = (inicio, dura) => ({ midi: 60, inicio, fim: inicio + dura, folga: 0.5 }), maiorVez = (blocos) => { let comeco = blocos[0].inicio, maior = 0; blocos.forEach((b, i) => { if (i && b.dono !== blocos[i - 1].dono) comeco = b.inicio; maior = Math.max(maior, b.fim - comeco); }); return maior; };
+const comPausas = Array.from({ length: 80 }, (_, i) => nota(i * 0.5 + Math.floor(i / 9) * 0.4, 0.5)), semPausas = Array.from({ length: 80 }, (_, i) => nota(i * 0.5, 0.5));
+teste('Turnos: frase longa é repartida numa pausa ou, sem pausa, na nota', maiorVez(montarBlocos({ frases: [{ notas: comPausas }] }, { turnos: true })) <= 11.6 && maiorVez(montarBlocos({ frases: [{ notas: semPausas }] }, { turnos: true })) <= 11.6, maiorVez(montarBlocos({ frases: [{ notas: comPausas }] }, { turnos: true })).toFixed(1) + ' s');
+teste('Duração corta também dentro da frase longa', montarBlocos({ frases: [{ notas: semPausas }] }, { ate: 20 }).at(-1).fim <= 20.5);
+teste('Trecho sem canto: conta o tempo e mostra o verso que vem', (() => {
+  const n = (inicio, silaba) => ({ ...nota(inicio, 1), silaba }), a = [n(0, 'um '), n(1, 'dois ')], b = [n(12, 'três '), n(13, 'quatro '), n(20, 'cinco ')], m = { frases: [{ notas: a }, { notas: b }], notas: [...a, ...b] };
+  return pausaNoCanto(m, 1.5) === null && pausaNoCanto(m, 4).falta === 8 && pausaNoCanto(m, 4).verso === 'três quatro cinco ' && pausaNoCanto(m, 11) === null && pausaNoCanto(m, 16).verso === 'cinco ' && pausaNoCanto(m, 30) === null && pausaNoCanto(m, 4, 10) === null;
+})());
+/** Os dois cantam juntos, um contra o outro. @returns {number[]} pontos */
+function duelo(vozes, semente, ajuda) {
+  const blocos = montarBlocos(musica), js = [0, 1].map((lado) => criarJogador({ nome: '', lado, ajuda })), falas = vozes.map((v, i) => vozFalsa(VOZES[v], semente + i * 50));
+  for (let t = 0; t < musica.fim + 1; t += 1 / 60) { const n = M.notaEm(musica, t); js.forEach((j, i) => ouvirJogador(j, blocos, t, n ? falas[i](n, t) : null, js[1 - i].pontos)); }
+  return js.map((j) => j.pontos);
+}
+const duelos = [['boa', 'media'], ['media', 'ruim']].flatMap((v) => Object.keys(AJUDAS).flatMap((ajuda) => Array.from({ length: 20 }, (_, s) => duelo(v, s, ajuda))));
+teste('Quem está atrás enche o turbo mais rápido', (() => { const encher = (outro) => { const j = criarJogador({ nome: '' }); let n = 0; while (j.turboAte < 0) { julgarBloco(j, { inicio: n, fim: n, valendo: 1 }, 1, outro); n++; } return n; }; return encher(0) === 13 && encher(1) < 6; })());
+teste('Mesmo com esse turbo, quem canta melhor ganha', duelos.filter(([a, b]) => a > b).length === duelos.length, duelos.filter(([a, b]) => a > b).length + ' de ' + duelos.length);
+
 teste('Duração corta a música numa frase', montarBlocos(musica, { ate: 10 }).every((b) => b.frase < 4) && montarBlocos(musica, { ate: 10 }).length > 10);
 teste('Notas curtas se juntam, e fala sem nota fica de fora', (() => { const nota = (inicio, semTom = false) => ({ midi: 60, inicio, fim: inicio + 0.15, semTom, folga: 0.5 }); const b = montarBlocos({ frases: [{ notas: [nota(0), nota(0.15), nota(0.3), nota(0.45), nota(1, true)] }, { notas: [nota(3, true)] }] }); return b.length === 2 && b[0].notas.length === 3; })());
 teste('Música sem nota não dá bloco', montarBlocos({ frases: [{ notas: [{ semTom: true, inicio: 0, fim: 1 }] }] }).length === 0);

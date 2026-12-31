@@ -93,7 +93,25 @@ function desenharPlacar(g, jogo, lado, t, { x, y, w, h }) {
   g.fillStyle = turbo ? OURO : cor; g.fillRect(esquerda ? x + 16 : x + 16 + barra * (1 - Math.min(1, cheia)), y + h * 0.84, barra * Math.max(0, Math.min(1, cheia)), h * 0.07);
 }
 
+/**
+ * Trecho sem canto: quanto falta para a voz voltar e o verso que vem.
+ * @returns {?{falta: number, verso: string}} null quando há letra agora, ou quando ninguém canta mais até o fim
+ */
+function pausaNoCanto(melodia, t, fim = Infinity) {
+  const { notas } = melodia, i = notas.findIndex((n) => n.fim > t), prox = notas[i];
+  if (!prox || prox.inicio >= fim || prox.inicio - t < 2 || (i && t - notas[i - 1].fim < 0.6)) return null;
+  // Há notas transcritas sem sílaba: nesse caso vale o primeiro verso com letra que comece logo depois.
+  const versos = melodia.frases.map((f) => f.notas.filter((n) => n.inicio >= prox.inicio)).filter((resto) => resto.length && resto[0].inicio < prox.inicio + 8).map((resto) => resto.map((n) => n.silaba).join(''));
+  return { falta: Math.ceil(prox.inicio - t), verso: versos.find((v) => /\p{L}/u.test(v)) || '' };
+}
+
 function desenharLetra(g, jogo, t, { x, y, w, h }) {
+  const pausa = t >= jogo.ini && pausaNoCanto(jogo.melodia, t, jogo.fim);
+  if (pausa) {
+    textoQueCabe(g, 'Voltam a cantar em ' + pausa.falta + ' s', x + w / 2, y + h * 0.33, h * 0.36, w * 0.9, OURO);
+    textoQueCabe(g, pausa.verso, x + w / 2, y + h * 0.76, h * 0.26, w * 0.94, CLARO);
+    return;
+  }
   const f = window.Motor.fraseEm(jogo.melodia, t), prox = jogo.melodia.frases[f.i + 1], inteira = f.notas.map((n) => n.silaba).join(''), centro = x + w / 2;
   let px = h * 0.42;
   g.font = letra(px);
