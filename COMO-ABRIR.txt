@@ -1,8 +1,8 @@
 1. Abra o atalho "App de Canto" na área de trabalho (ou inicio.html, para usar no navegador). A tela inicial tem um botão para cada área.
 2. Para cantar: entre em Karaokê, escolha em "Músicas prontas", coloque o fone e clique em "Cantar".
-3. Para pôr músicas novas por link (só no programa do atalho): em Karaokê, clique em "Pôr música nova". Cada linha da tabela é uma música: cole o link do YouTube ou YouTube Music e, se houver, o do Cifra Club, e marque a autorização. Dá para colar várias linhas de uma planilha. Clique em "Baixar e preparar": elas são feitas uma por vez, na ordem. Vídeo de até 15 minutos.
+3. Para pôr músicas novas por link (só no programa do atalho): em Karaokê, clique em "Pôr música nova". Cada linha da tabela é uma música: cole o link do YouTube ou YouTube Music e, se houver, o do Cifra Club, e marque a autorização. Dá para colar várias linhas de uma planilha. Clique em "Iniciar": o app baixa até 3 ao mesmo tempo e prepara uma por vez. Vídeo de até 15 minutos.
    Letra: sem colar nada, sai automática e pode ter erros. Para usar a do Cifra Club, clique em "Colar letra" na linha, antes ou depois de a música ficar pronta.
-   Deu erro: as outras continuam, e a linha ganha "Tentar de novo". Fechou o app no meio: abra a tabela e clique em "Continuar". O PC fica pesado durante o preparo.
+   Deu erro: as outras continuam, e a linha ganha "Tentar de novo". Fechou o app no meio: abra a tabela e clique em "Iniciar". O PC fica pesado durante o preparo.
    Se já tiver os arquivos: copie para a pasta para-preparar, dê dois cliques em PREPARAR-MUSICAS.bat, espere e aperte F5 no app. Música instrumental vai em para-preparar\solo, e a melodia sai do instrumento solista.
 4. Voz fora do tempo: "Medir atraso". Notas fora do tempo da música: mexa em "Notas".
    Barra de espaço ou "Pausar" para a música e continua de onde parou.

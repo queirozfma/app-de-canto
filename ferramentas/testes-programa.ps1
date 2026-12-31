@@ -38,8 +38,9 @@ using System; using System.IO;
 class B { static int Main(string[] o) {
   Console.OutputEncoding = new System.Text.UTF8Encoding(false);
   string link = o[o.Length - 1], id = link.Substring(link.Length - 11);
-  File.AppendAllText(@"..\baixou.log", link + "\n");
+  for (int vez = 0; ; vez++) try { File.AppendAllText(@"..\baixou.log", link + "\n"); break; } catch (IOException) { if (vez > 50) throw; System.Threading.Thread.Sleep(20); } // três escrevem juntos
   if (File.Exists(@"..\travar")) System.Threading.Thread.Sleep(60000);
+  if (File.Exists(@"..\limitar")) { Console.Error.WriteLine("ERROR: HTTP Error 429: Too Many Requests"); return 1; }
   if (File.Exists(@"..\falhar-" + id)) { Console.Error.WriteLine("ERROR: Private video"); return 1; }
   Console.WriteLine("ARTISTA Fulano"); Console.WriteLine("TITULO Canção \"boa\" " + id.Substring(0, 2)); Console.WriteLine("BAIXA  50.0%");
   File.WriteAllText("audio.m4a", "som"); return File.Exists(@"..\falhar-no-fim") ? 1 : 0; } }
@@ -61,7 +62,7 @@ Set-Content "$Trabalho\pronta.txt" 1
 '@ | Set-Content "$pasta\ferramentas\preparar.ps1" -Encoding utf8
 $nova = "$pasta\para-preparar\nova"
 $a, $b, $c = 'AAAAAAAAAAA', 'BBBBBBBBBBB', 'CCCCCCCCCCC'
-function New-Fila { $n = New-Object Fila $pasta, $null; $n.Baixador = "$pasta\baixador.exe"; $n }
+function New-Fila { $n = New-Object Fila $pasta, $null; $n.Baixador = "$pasta\baixador.exe"; $n.PausaDoLimite = 300; $n.EspacoLivre = [Func[long]] { 1TB }; $n }
 function Send-Pedido($N, [hashtable]$Pedido) { $N.Recusa = ''; $N.Receber((ConvertTo-Json $Pedido -Compress -Depth 5)) }
 function Send-Links($N, [string[]]$Videos) { Send-Pedido $N @{ tipo = 'comecar'; linhas = @($Videos | ForEach-Object { @{ link = "https://youtu.be/$_"; autorizado = $true } }) } }
 function Wait-Parada($N) { for ($i = 0; $i -lt 300 -and $N.Trabalhando; $i++) { Start-Sleep -Milliseconds 100 }; Get-Situacoes $N }
@@ -89,8 +90,8 @@ try {
   Send-Links $n $a, $b, $c
   $s = Wait-Parada $n
   Test-Que 'Erro no meio não para as outras' ($s -eq 'pronta,erro,pronta') $s
-  Test-Que 'Uma por vez, na ordem, só com o link montado' ((Read-Registro 'baixou.log') -ceq (($a, $b, $c | ForEach-Object { "https://www.youtube.com/watch?v=$_" }) -join ',')) (Read-Registro 'baixou.log')
-  Test-Que 'O preparo também segue a ordem' ((Read-Registro 'preparo.log') -ceq "audio $a,montar $a,audio $c,montar $c") (Read-Registro 'preparo.log')
+  Test-Que 'Baixa cada uma uma vez, só com o link montado' (((Get-Content "$nova\baixou.log" | Sort-Object) -join ',') -ceq (($a, $b, $c | ForEach-Object { "https://www.youtube.com/watch?v=$_" }) -join ',')) (Read-Registro 'baixou.log')
+  Test-Que 'O preparo faz uma até o fim antes de começar outra' ((Read-Registro 'preparo.log') -cin "audio $a,montar $a,audio $c,montar $c", "audio $c,montar $c,audio $a,montar $a") (Read-Registro 'preparo.log')
   $l = Get-Linha $n $b
   Test-Que 'O erro diz a etapa e o motivo' ($l['etapa'] -eq 'baixar' -and $l['erro'] -like 'O vídeo não está disponível*') "$($l['etapa']) $($l['erro'])"
   $l = Get-Linha $n $a
@@ -138,7 +139,8 @@ try {
   Wait-Arquivo "$nova\segurando"
   Send-Pedido $n @{ tipo = 'letra'; video = $a; texto = 'no meio' }
   Send-Links $n $b
-  Test-Que 'Dá para pôr mais uma com a fila andando' ((Get-Situacoes $n) -eq 'andando,esperando') (Get-Situacoes $n)
+  for ($i = 0; $i -lt 100 -and -not (Get-Linha $n $b)['baixada']; $i++) { Start-Sleep -Milliseconds 100 }
+  Test-Que 'Com uma no preparo, outra entra, baixa e espera a vez' ((Get-Situacoes $n) -eq 'andando,esperando' -and (Get-Linha $n $b)['baixada']) (Get-Situacoes $n)
   Send-Pedido $n @{ tipo = 'tirar'; video = $a }
   Test-Que 'A que está andando não sai da tabela' ($n.Retrato()['linhas'].Count -eq 2 -and $n.Recusa -like '*Pare*') $n.Recusa
   Remove-Item "$nova\segurar-montar", "$nova\segurando"
@@ -179,6 +181,39 @@ try {
   $s = Wait-Parada $n
   Test-Que 'Continuar leva a fila até o fim' ($s -eq 'pronta,pronta') $s
   Clear-Fila $n
+
+  # Downloads juntos, limite do YouTube e espaço em disco.
+  Clear-Registros; Set-Content "$nova\travar" 1
+  $cinco = 'DEFGH'.ToCharArray() | ForEach-Object { "$_" * 11 }
+  Send-Links $n $cinco
+  Start-Sleep -Seconds 2
+  Test-Que 'Baixa 3 juntas, não mais' ((Get-Situacoes $n) -eq 'andando,andando,andando,esperando,esperando' -and (Get-Content "$nova\baixou.log").Count -eq 3) (Get-Situacoes $n)
+  $n.Parar()
+  $s = Wait-Parada $n
+  Test-Que 'Parar encerra os três' ($s -eq 'esperando,esperando,esperando,esperando,esperando' -and -not (Get-Process baixador -ErrorAction SilentlyContinue | Where-Object Path -eq "$pasta\baixador.exe")) $s
+  Remove-Item "$nova\travar"; Clear-Registros; Set-Content "$nova\limitar" 1
+  Send-Pedido $n @{ tipo = 'comecar' }
+  $s = Wait-Parada $n
+  Test-Que 'YouTube limitou de novo: para de pedir, e as outras ficam esperando' (($s -split ',' | Where-Object { $_ -eq 'erro' }).Count -eq 1 -and (Get-Content "$nova\baixou.log").Count -eq 4) "$s $((Get-Content "$nova\baixou.log").Count)"
+  Remove-Item "$nova\limitar"
+  Send-Pedido $n @{ tipo = 'tentar' }
+  $s = Wait-Parada $n
+  Test-Que 'Depois do limite, segue até o fim' ($s -eq 'pronta,pronta,pronta,pronta,pronta') $s
+  Clear-Fila $n
+  $n = New-Fila; $n.PausaDoLimite = 1500; Set-Content "$nova\limitar" 1; Clear-Registros
+  Send-Links $n $a, $b
+  for ($i = 0; $i -lt 100 -and (Get-Situacoes $n) -ne 'esperando,esperando'; $i++) { Start-Sleep -Milliseconds 50 }
+  $andava = $n.Trabalhando; Remove-Item "$nova\limitar"
+  $s = Wait-Parada $n
+  Test-Que 'Limite que passa: a fila espera e continua sozinha' ($andava -and $s -eq 'pronta,pronta') $s
+  Clear-Fila $n
+  Test-Que 'Com muito disco, o máximo é o teto da tabela' ($n.Maximo() -eq 200) $n.Maximo()
+  $n.EspacoLivre = [Func[long]] { 10GB + 600MB }
+  Test-Que 'Com pouco disco, o máximo é o que cabe' ($n.Maximo() -eq 2) $n.Maximo()
+  $n.EspacoLivre = [Func[long]] { 1GB }
+  Send-Links $n $a
+  Test-Que 'Sem espaço, recusa e diz por quê' ($n.Recusa -like '*espaço no disco*' -and $n.Retrato()['linhas'].Count -eq 0) $n.Recusa
+  $n = New-Fila
 
   # Fila que não dá para gravar: vira erro na linha, em vez de ficar andando para sempre.
   $preso = [IO.File]::Open("$nova\fila.json", 'Open', 'Read', 'None')

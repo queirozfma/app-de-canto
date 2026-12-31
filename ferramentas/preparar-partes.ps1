@@ -84,7 +84,8 @@ function Invoke-ParteMontar([string]$t) {
   Write-Inteiro "$t\montando.txt" $id
   Invoke-ComNome $t 'empacotar.py' @($musicas, $id, '{nome}', "$t\som.mp3", "$t\guia.mp3", "$t\notas.txt") 'não consegui montar o arquivo do app' | ForEach-Object { Write-Linha DETALHE $_ }
   # A tela de estudo é um extra da área Aulas: se ela falhar, a música continua pronta para o karaokê.
-  try { [void](Invoke-ComNome $t 'fazer_estudo.py' @("$t\faixas\musica", $id, '{nome}', "$musicas\$id.js", "$app\estudos") 'a tela de estudo não deu certo') }
+  # Ao trocar a letra de uma música pronta, as faixas já saíram, e a tela de estudo continua a que foi feita.
+  try { if (Test-Path -LiteralPath "$t\faixas\musica") { [void](Invoke-ComNome $t 'fazer_estudo.py' @("$t\faixas\musica", $id, '{nome}', "$musicas\$id.js", "$app\estudos") 'a tela de estudo não deu certo') } }
   catch { Write-Linha AVISO 'A tela de estudo (Aulas) não deu certo, mas a música está pronta para o karaokê.' }
   Write-Inteiro "$t\pronta.txt" $id
   Write-Linha PRONTA $id

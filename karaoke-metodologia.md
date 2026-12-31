@@ -7,8 +7,9 @@ Atualizado em 31/12/2026. A tela pede, o programa do Windows baixa e o `preparar
 - **Letra colada:** o Cifra Club bloqueia programas, então a pessoa copia e cola. O tempo vem do Whisper e as palavras, da página. O alinhamento pode voltar ao começo de um verso, e por isso o refrão escrito uma vez vale nas repetições.
 - **Trava de 80 °C:** separação e transcrição passam pelo mesmo vigia da placa. Passou do limite, seguem no processador.
 
-- **Tabela e fila (31/12/2026):** cada linha é uma música, e o programa faz uma por vez. A lista fica em `para-preparar\nova\fila.json`, gravada a cada mudança. Ao reabrir, a fila volta parada, porque o preparo deixa o PC pesado.
-- **Trocar a letra depois de pronta:** as faixas separadas ficam guardadas nas últimas 30 músicas (cerca de 200 MB cada, por estimativa). Assim, só a letra e as notas são refeitas. Tirar a linha da tabela apaga essas faixas, e a música continua no app.
+- **Tabela e fila (31/12/2026):** cada linha é uma música. O programa baixa até 3 juntas e prepara uma por vez, por causa da memória da placa e do PC. Se o YouTube limitar os pedidos, espera 1 minuto e passa a baixar uma por vez; se limitar de novo, para de pedir até a pessoa clicar em Iniciar. A lista fica em `para-preparar\nova\fila.json`, gravada a cada mudança. Ao reabrir, a fila volta parada, porque o preparo deixa o PC pesado.
+- **Trocar a letra depois de pronta:** a voz, o instrumental e a letra ouvida ficam guardados nas últimas 30 músicas (uns 35 MB numa música de 4 minutos, pela conta dos formatos). As 4 faixas separadas são apagadas, e por isso a tela de estudo não é refeita junto. Assim, só a letra e as notas são refeitas. Tirar a linha da tabela apaga esses arquivos, e a música continua no app.
+- **Máximo da tabela:** o que cabe no disco, a 250 MB por música e com 10 GB de folga, até o teto de 200 linhas.
 
 ## Como o corte de "letra de outra música" foi escolhido
 Em vez de chutar um número, medimos os dois lados com as músicas do app, sem mostrar nenhuma letra:
@@ -26,6 +27,7 @@ O corte ficou em 12%, no meio do vão. Falta saber como se sai com muitas letras
 - Letra trocada depois de pronta: preparo de verdade, com voz do PC e frase inventada. Levou 5 s e não ouviu a voz de novo.
 
 ## O que deu errado
+- **Parar que não parava:** com três downloads juntos, às vezes a fila recomeçava logo depois de "Parar". O sinal de parar era apagado pelo primeiro que terminava. Agora só "Iniciar" apaga. Lição: testar parar com vários em andamento, não com um.
 - **Memória:** a primeira conta da letra guardava um objeto por casa da tabela. Com rap longo e página comprida, passaria de 1 GB pela estimativa. Com um byte por casa, o pico medido foi de 11 MB.
 - **Trava incompleta:** o Whisper também usava a placa e ficou de fora do vigia até a revisão. Lição: listar todo programa que usa a placa antes de dizer que ela está protegida.
 - **Erro calado:** no PowerShell, `Move-Item` que falha não para o script. Precisa de `-ErrorAction Stop`.

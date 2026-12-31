@@ -25,9 +25,16 @@ public class Pedido
     public bool LetraNova { get; set; }
     /// <summary>Já entrou no karaokê uma vez: daqui em diante só a letra e as notas são refeitas.</summary>
     public bool JaPronta { get; set; }
+    /// <summary>O áudio já está na pasta de trabalho.</summary>
+    public bool Baixada { get; set; }
+    /// <summary>O YouTube já limitou este pedido uma vez, e ele voltou para a fila.</summary>
+    public bool Limitada { get; set; }
     public List<string> Avisos { get; set; }
     public Pedido() { Situacao = "esperando"; Etapa = Detalhe = Nome = Erro = Cifra = Id = ""; Avisos = new List<string>(); }
 }
+
+/// <summary>O YouTube pediu para ir mais devagar.</summary>
+public class LimiteDoYouTube : Exception { public LimiteDoYouTube(string motivo) : base(motivo) { } }
 
 public static class Disco
 {
@@ -45,6 +52,7 @@ public static class Disco
 public class MusicaNova
 {
     const int MaximoMinutos = 15; // mais que isso não cabe na memória na hora de separar a voz
+    const string PediuCalma = @"\b429\b|too many requests|rate.?limit|not a bot";
     static readonly string[] SoServiamParaSeparar = { "musica.wav", "semsil.wav", "amostra.wav" };
     readonly Pedido pedido;
     readonly object trava; // a mesma da fila, que lê o pedido enquanto ele anda
@@ -63,17 +71,19 @@ public class MusicaNova
     string Pasta { get { return Path.Combine(nova, pedido.Video); } }
 
     // ---------- As etapas ----------
-    /// <summary>Vai até a música ficar pronta. Reclama com uma frase para a pessoa se alguma etapa falhar.</summary>
-    public void Passar()
+    /// <summary>Primeira parte: só usa a internet, e várias músicas podem estar nela ao mesmo tempo.</summary>
+    public void Baixar()
+    {
+        if (AudioBaixado() == null) BaixarDoYouTube();
+        lock (trava) if (pedido.Nome == "") pedido.Nome = "Música " + pedido.Video; // o download terminou, mas o app fechou antes de saber o título
+    }
+
+    /// <summary>Segunda parte: separa, ouve e monta. Uma música por vez, porque a placa e a memória não dão para duas.</summary>
+    public void Montar()
     {
         using (new FileStream(Path.Combine(nova, ".trava"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None)) // duas janelas do app não preparam ao mesmo tempo
         {
-            if (!pedido.JaPronta)
-            {
-                if (AudioBaixado() == null) Baixar();
-                lock (trava) if (pedido.Nome == "") pedido.Nome = "Música " + pedido.Video; // o download terminou, mas o app fechou antes de saber o título
-                Preparar("audio"); // chamado sempre: quem sabe o que já está pronto é o disco, e o preparo pula essas partes
-            }
+            if (!pedido.JaPronta) Preparar("audio"); // chamado sempre: quem sabe o que já está pronto é o disco, e o preparo pula essas partes
             lock (trava)
             {
                 if (pedido.LetraNova) File.Delete(Path.Combine(Pasta, "pronta.txt")); // sem isto o preparo diria que não há nada a fazer
@@ -93,7 +103,7 @@ public class MusicaNova
         return Directory.GetFiles(Pasta, "audio.*").FirstOrDefault(a => Regex.IsMatch(a, @"\.(m4a|webm|opus|ogg|mp3|mp4|aac|flac|wav)\z") && !a.Contains(".temp.") && new FileInfo(a).Length > 0);
     }
 
-    void Baixar()
+    void BaixarDoYouTube()
     {
         Mudar("baixar", "");
         string programa = baixador ?? Processo.Achar("yt-dlp.exe", "yt-dlp.yt-dlp");
@@ -105,6 +115,7 @@ public class MusicaNova
             else if (linha.StartsWith("TITULO ")) GuardarNome(artista, linha.Substring(7));
             else if (linha.StartsWith("BAIXA ")) MostrarPorcento(linha.Substring(6));
         }, linha => { if (!linha.StartsWith("WARNING")) erro = linha; });
+        if (saida != 0 && Regex.IsMatch(erro, PediuCalma, RegexOptions.IgnoreCase)) throw new LimiteDoYouTube(ExplicarErro(erro));
         if (saida != 0) throw new Exception(ExplicarErro(erro));
         if (AudioBaixado() == null) throw new Exception("Nada foi baixado. Transmissão ao vivo e vídeo com mais de " + MaximoMinutos + " minutos não servem.");
     }
@@ -140,7 +151,7 @@ public class MusicaNova
 
     static string ExplicarErro(string erro)
     {
-        string motivo = Regex.IsMatch(erro, @"\b429\b|too many requests|rate.?limit", RegexOptions.IgnoreCase) ? "O YouTube limitou os pedidos. Espere um pouco e tente de novo."
+        string motivo = Regex.IsMatch(erro, PediuCalma, RegexOptions.IgnoreCase) ? "O YouTube limitou os pedidos. Espere um pouco e tente de novo."
             : Regex.IsMatch(erro, "private|unavailable|removed", RegexOptions.IgnoreCase) ? "O vídeo não está disponível."
             : Regex.IsMatch(erro, "sign in|403", RegexOptions.IgnoreCase) ? "O YouTube não liberou este áudio."
             : Regex.IsMatch(erro, "getaddrinfo|timed out|resolve|connection", RegexOptions.IgnoreCase) ? "Não consegui falar com o YouTube. Confira a internet."
@@ -166,7 +177,8 @@ public class MusicaNova
         if (saida != 0 || erro != "") throw new Exception(erro != "" ? erro : "O preparo parou no meio (código " + saida + "). " + ultimo);
     }
 
-    // Música pronta: o áudio vai para junto dos outros originais. As faixas ficam, porque a letra pode ser trocada depois.
+    // Música pronta: o áudio vai para junto dos outros originais, e o que só servia para separar sai (umas 5 vezes o que fica).
+    // Ficam a voz, o instrumental e a letra ouvida, porque a letra pode ser trocada depois.
     void Arrumar()
     {
         string audio = AudioBaixado(), fim = Path.GetExtension(audio), destino = Path.Combine(entrada, pedido.Nome + fim);
@@ -175,6 +187,8 @@ public class MusicaNova
             if (File.Exists(destino)) destino = Path.Combine(entrada, pedido.Nome + " " + pedido.Video + fim);
             File.Move(audio, destino);
             foreach (string sobra in SoServiamParaSeparar) File.Delete(Path.Combine(Pasta, sobra));
+            string faixas = Path.Combine(Pasta, "faixas");
+            if (Directory.Exists(faixas)) Directory.Delete(faixas, true);
         }
         catch (IOException e) { lock (trava) pedido.Avisos.Add("A música está pronta, mas não consegui arrumar os arquivos: " + e.Message); }
         catch (UnauthorizedAccessException e) { lock (trava) pedido.Avisos.Add("A música está pronta, mas não consegui arrumar os arquivos: " + e.Message); }

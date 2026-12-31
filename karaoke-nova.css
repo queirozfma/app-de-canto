@@ -5,10 +5,10 @@
 #nova .barraTitulo h2 { margin: 0; font-size: 1rem; }
 #novaCorpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 14px 14px; }
 #nova p { margin: 0; }
-#novaSoPrograma, #novaPesado { font-size: .92rem; color: var(--apagado); }
+#novaSoPrograma, #novaPesado, #novaMaximo { font-size: .92rem; color: var(--apagado); }
 #novaRecusa, #novaAntigo { color: var(--longe); overflow-wrap: anywhere; }
 #novaRecusa:empty { display: none; }
-#nova .acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+#nova .acoes { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
 
 #novaTabela { width: 100%; table-layout: fixed; border-collapse: collapse; }
 #novaTabela th { padding: 4px 6px; text-align: left; font-size: .82rem; font-weight: 600; color: var(--apagado); border-bottom: 1px solid var(--linha); }

@@ -26,11 +26,13 @@ const rascunhoVazio = (r) => !r.link.trim() && !r.cifra.trim() && !r.letra;
 let numeroDeRascunho = 0;
 const novoRascunho = (r = {}) => ({ rascunho: 'r' + ++numeroDeRascunho, link: '', cifra: '', letra: '', autorizado: false, motivo: '', ...r });
 
-/** Sempre sobra uma linha vazia no fim, e só uma. */
-function comLinhaVazia(rascunhos) {
-  const cheios = rascunhos.slice();
-  while (cheios.length > 1 && rascunhoVazio(cheios[cheios.length - 1]) && rascunhoVazio(cheios[cheios.length - 2])) cheios.pop();
-  return cheios.length && rascunhoVazio(cheios[cheios.length - 1]) ? cheios : [...cheios, novoRascunho()];
+/** Completa com linhas vazias até o mínimo pedido. Depois da última preenchida sempre sobra pelo menos uma. */
+function comLinhaVazia(rascunhos, minimo = 1) {
+  let cheias = rascunhos.length;
+  while (cheias && rascunhoVazio(rascunhos[cheias - 1])) cheias--;
+  const r = rascunhos.slice(0, Math.max(cheias + 1, minimo));
+  while (r.length < Math.max(cheias + 1, minimo)) r.push(novoRascunho());
+  return r;
 }
 
 /**
@@ -57,7 +59,7 @@ function colarNaTabela(rascunhos, onde, coladas) {
  * @returns {{texto: string, tentar: boolean, cantar: boolean, tirar: boolean}} o que a linha mostra e aceita
  */
 function linhaDaFila(l) {
-  const andando = l.situacao === 'andando', textos = { esperando: l.id ? 'esperando para refazer a letra' : 'esperando', pronta: 'pronta', erro: 'erro: ' + (l.erro || 'o programa não disse o motivo.') };
+  const andando = l.situacao === 'andando', textos = { esperando: l.id ? 'esperando para refazer a letra' : l.baixada ? 'baixada, esperando a vez' : 'esperando', pronta: 'pronta', erro: 'erro: ' + (l.erro || 'o programa não disse o motivo.') };
   const porcento = Number.isFinite(l.porcento) ? ' ' + Math.round(Math.min(100, Math.max(0, l.porcento))) + '%' : '';
   return {
     texto: andando ? (NOMES_DA_ETAPA[l.etapa] || 'começando') + (porcento || '...') : textos[l.situacao] || '',
@@ -71,10 +73,9 @@ const quantas = (fila, situacao) => fila.linhas.filter((l) => l.situacao === sit
 function botaoDaFila(fila, rascunhos) {
   const cheias = rascunhos.filter((r) => !rascunhoVazio(r)).length;
   if (fila.rodando) return cheias ? { texto: 'Pôr na fila', pedido: 'comecar' } : { texto: '', pedido: '' };
-  if (cheias) return { texto: 'Baixar e preparar', pedido: 'comecar' };
-  if (quantas(fila, 'esperando')) return { texto: 'Continuar', pedido: 'comecar' };
+  if (cheias || quantas(fila, 'esperando')) return { texto: 'Iniciar', pedido: 'comecar' };
   if (quantas(fila, 'erro') > 1) return { texto: 'Tentar de novo as que pararam', pedido: 'tentar' };
-  return { texto: 'Baixar e preparar', pedido: 'comecar' };
+  return { texto: 'Iniciar', pedido: 'comecar' };
 }
 
 /** O texto do botão do cabeçalho, para acompanhar com a janela fechada. */

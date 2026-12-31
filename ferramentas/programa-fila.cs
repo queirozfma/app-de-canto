@@ -1,4 +1,4 @@
-// A tabela do "Pôr música nova": guarda as músicas pedidas e prepara uma por vez, na ordem. Um erro não para as outras.
+// A tabela do "Pôr música nova": guarda as músicas pedidas e baixa até 3 juntas e prepara uma por vez. Um erro não para as outras.
 // A fila fica em para-preparar\nova\fila.json, para o app poder fechar no meio. As etapas de cada música estão em programa-nova.cs.
 using System;
 using System.Collections;
@@ -12,19 +12,29 @@ using System.Web.Script.Serialization;
 
 public class Fila
 {
-    const int MaximoLetra = 20000, MaximoLinhas = 100;
-    const int ProntasGuardadas = 30; // cada pronta guarda uns 200 MB, para a letra poder ser trocada depois
+    const int MaximoLetra = 20000;
+    const int MaximoLinhas = 200; // teto da tabela, mesmo com muito disco livre: ela é redesenhada a cada passo
+    const long TrabalhoPorMusica = 250L << 20, FolgaNoDisco = 10L << 30;
+    const int DownloadsJuntos = 3;
+    const int ProntasGuardadas = 30; // cada pronta guarda uns 40 MB, para a letra poder ser trocada depois
     // Se a pasta de um pedido antigo do mesmo vídeo não pôde ser apagada, estes arquivos trariam o nome e a letra de antes.
     static readonly string[] SobrasDeOutroPedido = { "id.txt", "nome.txt", "letra.txt", "montando.txt", "pronta.txt" };
     readonly string app, nova, arquivoEstado;
     readonly Action<Dictionary<string, object>> publicar;
     readonly object trava = new object();
     List<Pedido> linhas = new List<Pedido>();
-    Processo processo;
-    bool rodando, parando;
+    readonly Dictionary<Pedido, Processo> ativos = new Dictionary<Pedido, Processo>();
+    readonly HashSet<Pedido> baixando = new HashSet<Pedido>(); // os ativos que estão no download; o outro ativo, se houver, está no preparo
+    int vagas = DownloadsJuntos, pausa;
+    bool rodando;
+    bool parada;        // a pessoa clicou em Parar: nada começa até ela clicar em Iniciar
+    bool emPausa;       // o YouTube limitou os pedidos: espera antes do próximo download
+    bool semDownloads;  // limitou de novo: nenhum download começa até a pessoa clicar em Iniciar
 
     // Trocados nos testes por versões de mentira.
     public string Baixador, Preparo;
+    public int PausaDoLimite = 60000; // milésimos de segundo
+    public Func<long> EspacoLivre;
     public Action<string> AbrirNoNavegador = endereco => Process.Start(new ProcessStartInfo(endereco) { UseShellExecute = true });
 
     public Fila(string app, Action<Dictionary<string, object>> publicar)
@@ -34,6 +44,7 @@ public class Fila
         nova = Path.Combine(app, "para-preparar", "nova");
         arquivoEstado = Path.Combine(nova, "fila.json");
         Preparo = Path.Combine(app, "ferramentas", "preparar.ps1");
+        EspacoLivre = () => new DriveInfo(Path.GetPathRoot(Path.GetFullPath(app))).AvailableFreeSpace;
         Lembrar();
     }
 
@@ -97,7 +108,8 @@ public class Fila
         {
             int repetida = linhas.FindIndex(p => p.Video == video);
             if (repetida >= 0) return new[] { "link", "Este link já está na linha " + (repetida + 1) + "." };
-            if (linhas.Count >= MaximoLinhas) return new[] { "", "A tabela já tem " + MaximoLinhas + " músicas. Tire as prontas antes de pôr mais." };
+            int maximo = Maximo();
+            if (linhas.Count >= maximo) return new[] { "", maximo == MaximoLinhas ? "A tabela já tem " + maximo + " músicas. Tire as prontas antes de pôr mais." : "Não há espaço no disco para mais esta. Libere espaço e tente de novo." };
             var novo = new Pedido { Video = video, Cifra = pagina ?? "", TemLetra = letra.Trim() != "" };
             Directory.CreateDirectory(PastaDe(novo));
             foreach (string sobra in SobrasDeOutroPedido) File.Delete(Path.Combine(PastaDe(novo), sobra));
@@ -105,6 +117,16 @@ public class Fila
             linhas.Add(novo);
         }
         return null;
+    }
+
+    /// <summary>Quantas linhas a tabela aceita agora: as que já estão nela mais as que cabem no disco.</summary>
+    public int Maximo()
+    {
+        lock (trava)
+        {
+            long reservadas = linhas.Count(p => !p.JaPronta), cabem = (EspacoLivre() - FolgaNoDisco) / TrabalhoPorMusica - reservadas;
+            return (int)Math.Min(MaximoLinhas, linhas.Count + Math.Max(0, cabem));
+        }
     }
 
     static string LetraGrande(string letra) { return "O texto tem " + letra.Length + " letras; o máximo é " + MaximoLetra + ". Cole só a letra da música."; }
@@ -123,7 +145,7 @@ public class Fila
             p.TemLetra = p.LetraNova = true;
             if (p.Situacao == "pronta")
             {
-                seguir = !linhas.Any(o => o.Situacao == "esperando"); // fila parada de propósito continua parada
+                seguir = rodando && !parada || !linhas.Any(o => o.Situacao == "esperando"); // fila parada de propósito continua parada
                 p.Situacao = "esperando";
             }
         }
@@ -142,7 +164,7 @@ public class Fila
     /// <summary>Sem dizer qual, tenta todas as que pararam.</summary>
     void Tentar(string video)
     {
-        lock (trava) foreach (Pedido p in linhas.Where(p => p.Situacao == "erro" && (video == "" || p.Video == video))) p.Situacao = "esperando";
+        lock (trava) foreach (Pedido p in linhas.Where(p => p.Situacao == "erro" && (video == "" || p.Video == video))) { p.Situacao = "esperando"; p.Baixada = p.Limitada = false; } // o áudio que já está no disco não é baixado de novo
         Guardar();
         Seguir();
     }
@@ -152,9 +174,12 @@ public class Fila
         lock (trava)
         {
             if (!rodando) return;
-            parando = true;
-            if (processo != null) processo.Parar();
+            parada = true;
+            emPausa = false;
+            pausa++;
+            foreach (Processo processo in ativos.Values) if (processo != null) processo.Parar();
         }
+        Distribuir();
     }
 
     // Numa pronta, sai só da tabela: a música continua no app.
@@ -172,54 +197,72 @@ public class Fila
         Publicar();
     }
 
-    // ---------- Uma por vez ----------
+    // ---------- Quem é a vez ----------
     void Seguir()
     {
+        lock (trava) semDownloads = parada = false;
+        Distribuir();
+    }
+
+    // Chamado sempre que algo muda. Decide tudo com a trava na mão: assim uma música posta nesse instante não fica esperando à toa.
+    void Distribuir()
+    {
         lock (trava)
         {
-            if (!rodando && linhas.Any(p => p.Situacao == "esperando")) { rodando = true; parando = false; Task.Run(() => Trabalhar()); }
+            if (!parada)
+            {
+                while (!emPausa && !semDownloads && baixando.Count < vagas && Proxima(false) != null) Ativar(Proxima(false), true);
+                if (ativos.Count == baixando.Count && Proxima(true) != null) Ativar(Proxima(true), false);
+            }
+            rodando = ativos.Count > 0 || emPausa && Proxima(false) != null;
         }
         Publicar();
     }
 
-    void Trabalhar()
+    Pedido Proxima(bool baixada) { return linhas.FirstOrDefault(p => p.Situacao == "esperando" && (p.Baixada || p.JaPronta) == baixada); }
+
+    void Ativar(Pedido p, bool baixar)
     {
-        for (Pedido p = Proxima(); p != null; p = Proxima())
-        {
-            string erro = null;
-            try { Guardar(); Publicar(); new MusicaNova(app, p, trava, processo, Preparo, Baixador, Guardar, Publicar).Passar(); }
-            catch (Exception e) { erro = e.Message; }
-            Terminar(p, erro);
-        }
-        Publicar();
+        p.Situacao = "andando";
+        p.Erro = p.Detalhe = p.Etapa = "";
+        p.Porcento = null;
+        p.Avisos.Clear();
+        Processo processo = null;
+        try { processo = new Processo(); }
+        catch (System.ComponentModel.Win32Exception) { } // MusicaNova reclama, e o erro fica na linha
+        ativos[p] = processo;
+        if (baixar) baixando.Add(p);
+        Task.Run(() => Fazer(p, processo, baixar));
     }
 
-    // Só diz que a fila acabou com a trava na mão: assim uma música posta nesse instante não fica esperando à toa.
-    Pedido Proxima()
+    void Fazer(Pedido p, Processo processo, bool baixar)
+    {
+        Exception erro = null;
+        try
+        {
+            Guardar();
+            var musica = new MusicaNova(app, p, trava, processo, Preparo, Baixador, Guardar, Publicar);
+            if (baixar) musica.Baixar(); else musica.Montar();
+        }
+        catch (Exception e) { erro = e; }
+        Terminar(p, erro, baixar);
+        Distribuir();
+    }
+
+    void Terminar(Pedido p, Exception erro, bool baixar)
     {
         lock (trava)
         {
-            Pedido p = parando ? null : linhas.FirstOrDefault(o => o.Situacao == "esperando");
-            if (p == null) { rodando = parando = false; return null; }
-            p.Situacao = "andando";
-            p.Erro = p.Detalhe = p.Etapa = "";
-            p.Porcento = null;
-            p.Avisos.Clear();
-            try { processo = new Processo(); }
-            catch (System.ComponentModel.Win32Exception) { processo = null; } // Passar() reclama, e o erro fica na linha
-            return p;
-        }
-    }
-
-    void Terminar(Pedido p, string erro)
-    {
-        lock (trava)
-        {
-            if (processo != null) processo.Dispose();
-            processo = null;
-            // Letra colada no último instante: volta para a fila e refaz só essa parte.
-            p.Situacao = parando && erro != null ? "esperando" : erro != null ? "erro" : p.LetraNova ? "esperando" : "pronta";
-            p.Erro = p.Situacao == "erro" ? erro : "";
+            bool pararam = ativos[p] != null && ativos[p].Parado;
+            if (ativos[p] != null) ativos[p].Dispose();
+            ativos.Remove(p);
+            baixando.Remove(p);
+            p.Erro = "";
+            if (pararam && erro != null) p.Situacao = "esperando";
+            else if (erro is LimiteDoYouTube) IrMaisDevagar(p, erro.Message);
+            else if (erro != null) { p.Situacao = "erro"; p.Erro = erro.Message; }
+            else if (baixar) { p.Situacao = "esperando"; p.Baixada = true; p.Limitada = false; }
+            else p.Situacao = p.LetraNova ? "esperando" : "pronta"; // letra colada no último instante: volta para a fila e refaz só essa parte
         }
         try { Guardar(); }
         catch (Exception e)
@@ -229,14 +272,33 @@ public class Fila
         }
     }
 
+    // Na primeira vez, um download por vez e depois de uma pausa. Se limitar de novo, para de pedir: insistir só pioraria.
+    void IrMaisDevagar(Pedido p, string motivo)
+    {
+        vagas = 1;
+        if (p.Limitada) { p.Situacao = "erro"; p.Erro = motivo; semDownloads = true; return; }
+        p.Limitada = true;
+        p.Situacao = "esperando";
+        p.Detalhe = "O YouTube limitou os pedidos. Tento de novo daqui a pouco, uma por vez.";
+        emPausa = true;
+        int esta = ++pausa;
+        Task.Delay(PausaDoLimite).ContinueWith(t =>
+        {
+            lock (trava) { if (esta != pausa) return; emPausa = false; }
+            Distribuir();
+        });
+    }
+
     // ---------- Andamento ----------
     /// <summary>A tabela do jeito que a página recebe.</summary>
     public Dictionary<string, object> Retrato()
     {
-        lock (trava) return new Dictionary<string, object> { { "tipo", "fila" }, { "rodando", rodando }, { "parando", parando }, { "linhas", linhas.Select(p => new Dictionary<string, object> {
+        lock (trava) return new Dictionary<string, object> { { "tipo", "fila" }, { "maximo", MaximoOuTeto() }, { "rodando", rodando }, { "parando", rodando && parada }, { "linhas", linhas.Select(p => new Dictionary<string, object> {
             { "video", p.Video }, { "link", Links.EnderecoDoVideo(p.Video) }, { "cifra", p.Cifra }, { "nome", p.Nome }, { "situacao", p.Situacao }, { "etapa", p.Etapa }, { "detalhe", p.Detalhe },
-            { "porcento", p.Porcento }, { "erro", p.Erro }, { "avisos", p.Avisos.ToArray() }, { "id", p.Id }, { "temLetra", p.TemLetra } }).ToArray() } };
+            { "porcento", p.Porcento }, { "erro", p.Erro }, { "avisos", p.Avisos.ToArray() }, { "id", p.Id }, { "temLetra", p.TemLetra }, { "baixada", p.Baixada } }).ToArray() } };
     }
+
+    int MaximoOuTeto() { try { return Maximo(); } catch (Exception e) { if (!EhDeArquivo(e)) throw; return MaximoLinhas; } } // só informa; quem recusa é Aceitar
 
     void Publicar() { if (publicar != null) publicar(Retrato()); }
 
@@ -265,6 +327,7 @@ public class Fila
                 p.Cifra = Links.PaginaCifra(p.Cifra) ?? "";
                 p.Nome = Links.LimparNome(p.Nome);
                 p.Avisos = p.Avisos ?? new List<string>();
+                p.Baixada = p.Limitada = false; // quem sabe se o áudio está lá é o disco
                 if (p.Situacao != "pronta" && p.Situacao != "erro") p.Situacao = "esperando";
                 linhas.Add(p);
             }

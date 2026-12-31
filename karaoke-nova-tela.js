@@ -4,9 +4,12 @@
 
 const RASCUNHOS_GUARDADOS = 'canto-tabela';
 let fila = { rodando: false, parando: false, linhas: [] }; // última mensagem {tipo:'fila'} do programa
-let rascunhos = comLinhaVazia(lerRascunhos());             // linhas ainda não enviadas ao programa
+let rascunhos = completar(lerRascunhos());                 // linhas ainda não enviadas ao programa
 let colandoEm = null;                                      // de quem é a letra da caixa: {video} ou {rascunho}
 const pedirAoPrograma = (pedido) => { if (PROGRAMA) window.chrome.webview.postMessage(pedido); };
+
+/** A tabela abre com as linhas que cabem na tela, contando as que já estão no programa. */
+function completar(linhas) { return comLinhaVazia(linhas, Math.max(3, Math.floor((innerHeight - 270) / 45)) - fila.linhas.length); }
 
 // Trocar de tela ou fechar o app não pode apagar os links já colados. A autorização não é guardada: marca-se na hora.
 function lerRascunhos() {
@@ -37,7 +40,7 @@ function linhaDoPrograma(l, i) {
   const tr = document.createElement('tr'), n = i + 1, p = linhaDaFila(l), nome = l.nome || l.link;
   tr.className = l.situacao + (colandoEm && colandoEm.video === l.video ? ' escolhida' : '');
   const situacao = celula(pedaco(p.tentar ? 'motivo' : 'situacao', p.texto));
-  if (l.situacao === 'andando' && l.detalhe) situacao.append(pedaco('numero', l.detalhe));
+  if ((l.situacao === 'andando' || l.situacao === 'esperando') && l.detalhe) situacao.append(pedaco('numero', l.detalhe));
   if (l.avisos.length) situacao.append(pedaco('avisos', l.avisos.join(' ')));
   if (p.cantar) situacao.append(botaoDeLinha('Cantar', 'Cantar ' + nome, () => cantarNova(l.id)));
   if (p.tentar) situacao.append(botaoDeLinha('Tentar de novo', 'Tentar de novo ' + nome, () => { if (podeComecar()) pedirAoPrograma({ tipo: 'tentar', video: l.video }); }));
@@ -58,9 +61,10 @@ function linhaDeRascunho(r, i) {
     e.setAttribute('aria-label', rotulo + ' da linha ' + n);
     e.dataset.onde = r.rascunho + qual;
     e.oninput = () => {
+      const estavaVazia = rascunhoVazio(r);
       r[qual] = e.value;
       if (qual === 'link') r.autorizado = autorizado.checked = false; // a autorização vale para um áudio só
-      if (comLinhaVazia(rascunhos).length !== rascunhos.length) { rascunhos = comLinhaVazia(rascunhos); mostrarRascunhos(); }
+      if (estavaVazia !== rascunhoVazio(r)) { rascunhos = completar(rascunhos); mostrarRascunhos(); }
       guardarRascunhos();
       mostrarBotoes();
     };
@@ -99,10 +103,11 @@ function mostrarBotoes() {
   $('novaParar').hidden = !fila.rodando;
   $('novaParar').disabled = fila.parando;
   $('novaPesado').hidden = !fila.rodando;
+  $('novaMaximo').textContent = fila.maximo ? 'Cabem até ' + fila.maximo + ' músicas na lista.' : '';
 }
 function mostrarNova() { mostrarFila(); mostrarRascunhos(); mostrarBotoes(); }
 function trocarRascunhos(novos) {
-  rascunhos = comLinhaVazia(novos);
+  rascunhos = completar(novos);
   if (colandoEm && colandoEm.rascunho && !rascunhos.some((r) => r.rascunho === colandoEm.rascunho)) fecharLetra();
   guardarRascunhos();
   mostrarNova();
@@ -211,7 +216,7 @@ function receberFila(m) {
   if (colandoEm && !linhaDaLetra()) fecharLetra();
   mostrarFila();
   mostrarBotoes();
-  if (antes.length !== m.linhas.length) mostrarRascunhos(); // a numeração delas vem depois da fila
+  if (antes.length !== m.linhas.length) { rascunhos = completar(rascunhos); mostrarRascunhos(); } // a numeração delas vem depois da fila
   const novas = m.linhas.filter((l) => l.situacao === 'pronta' && antes.some((a) => a.video === l.video && a.situacao !== 'pronta'));
   if (novas.length) ficaramProntas(novas.map((l) => l.id));
 }
@@ -231,6 +236,7 @@ function ouvirPrograma({ data: m }) {
 $('novaAbrir').onclick = () => {
   dizer('');
   $('novaSoPrograma').hidden = PROGRAMA;
+  rascunhos = completar(rascunhos);
   mostrarNova();
   $('nova').showModal();
   pedirAoPrograma({ tipo: 'estado' });
